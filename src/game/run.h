@@ -52,6 +52,7 @@ struct Beacon {
     bool base = false, rebel = false, warn = false;
     std::string env, envTarget;  // hazard from <environment> (asteroid / sun / pulsar / storm / PDS / nebula)
     std::vector<StoreItem> stock;  // store inventory, generated on the first visit
+    std::string storeId;           // custom store of a mod ("" = the normal one)
 };
 
 // Per-run progress flags for achievements (saved with the run). Run sets the ones it sees
@@ -283,6 +284,7 @@ public:
     // At a store beacon on the map: reopen its store (stock is kept per beacon).
     bool canOpenStore() const;
     void openStore();
+    bool genCustomStore(const data::CustomStore& cs);
 
     // ---- Save / continue ----
     // The run saves at checkpoints: on arriving at a beacon (before its event plays, so a

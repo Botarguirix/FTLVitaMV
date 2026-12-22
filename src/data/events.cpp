@@ -146,7 +146,7 @@ int EventDb::parseEvent(const core::XmlNode* n) {
         } else if (is(c, "environment")) {
             e.environment = str(c->attr("type"));
             e.envTarget = str(c->attr("target"));
-        } else if (is(c, "store")) e.store = true;
+        } else if (is(c, "store")) e.store = true, e.storeId = c->text && *c->text ? str(c->text) : core::Str();
         else if (is(c, "repair")) e.repair = true;
         else if (is(c, "distressBeacon")) e.distress = true;
         else if (is(c, "reveal_map")) e.revealMap = true;

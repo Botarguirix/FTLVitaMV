@@ -1612,7 +1612,10 @@ void Run::enterEvent(int idx) {
     }
     if (e.store) {
         pendingStore_ = true;
-        if (cur_ >= 0) beacons_[size_t(cur_)].store = true;
+        if (cur_ >= 0) {
+            beacons_[size_t(cur_)].store = true;
+            beacons_[size_t(cur_)].storeId = e.storeId.str();
+        }
     }
     if (!e.quest.empty()) {  // place the quest event at a random unvisited beacon
         const int b = questBeacon();
@@ -1924,7 +1927,10 @@ void Run::openStore() {
     if (!canOpenStore()) return;
     Beacon& b = beacons_[size_t(cur_)];
     if (b.stock.empty()) {
-        genStore();
+        std::string id = b.storeId;
+        if (id.empty() && b.event >= 0) id = ev_->event(b.event).storeId.str();
+        const data::CustomStore* cs = id.empty() ? nullptr : bps_->customStore(id);
+        if (!cs || !genCustomStore(*cs)) genStore();
         b.stock = store_;
     } else {
         store_ = b.stock;
@@ -2132,6 +2138,134 @@ const char* const kDroneControlBonus[] = {"REPAIR", "COMBAT_1", "DEFENSE_1"};
 }  // namespace
 
 // Store generation (docs/mechanics/store.md; FTL wiki "Stores", Mike Hopley's store statistics).
+bool Run::genCustomStore(const data::CustomStore& cs) {
+    store_.clear();
+    auto add = [&](StoreItem::Kind k, const std::string& name, const std::string& label, int price, int slot,
+                   int count) -> StoreItem& {
+        StoreItem it;
+        it.kind = k;
+        it.name = name;
+        it.label = label;
+        it.price = price;
+        it.slot = slot;
+        it.count = count;
+        store_.push_back(it);
+        return store_.back();
+    };
+    auto between = [&](int a, int b) { return b > a ? rng_.range(a, b) : a; };
+    for (const data::StoreResource& r : cs.resources) {
+        const int n = between(r.min, r.max);
+        if (n <= 0) continue;
+        if (r.type == "fuel") add(StoreItem::Fuel, "fuel", "Fuel", 3, -1, n);
+        else if (r.type == "missiles") add(StoreItem::Missiles, "missiles", "Missiles", 6, -1, n);
+        else if (r.type == "drones") add(StoreItem::DroneParts, "drones", "Drone parts", 8, -1, n);
+    }
+    const int per = 2 + ((sector < 1 ? 1 : sector > 8 ? 8 : sector) - 1) / 3;
+    add(StoreItem::Repair, "repair", "Repair 1 hull", per, -1, 1);
+    add(StoreItem::RepairAll, "repair_all", "Repair entire hull", per, -1, 1);
+
+    // Which categories show: each ungrouped one by its chance, one per group by weight. Our reading of
+    // chance / groupChance; the screen has room for four.
+    std::vector<const data::StoreCategory*> picked;
+    std::vector<int> groups;
+    for (const data::StoreCategory& c : cs.categories) {
+        if (!c.group) {
+            if (int(rng_.below(100)) < c.chance) picked.push_back(&c);
+            continue;
+        }
+        if (std::find(groups.begin(), groups.end(), c.group) != groups.end()) continue;
+        groups.push_back(c.group);
+        int total = 0;
+        for (const data::StoreCategory& o : cs.categories) total += o.group == c.group ? o.weight : 0;
+        int roll = total > 0 ? int(rng_.below(uint32_t(total))) : 0;
+        for (const data::StoreCategory& o : cs.categories)
+            if (o.group == c.group && (roll -= o.weight) < 0) {
+                picked.push_back(&o);
+                break;
+            }
+    }
+    auto resolve = [&](std::string name) {
+        for (int depth = 0; depth < 6; ++depth) {
+            const std::vector<std::string>* l = bps_->list(name.c_str());
+            if (!l || l->empty()) break;
+            name = (*l)[rng_.below(uint32_t(l->size()))];
+        }
+        return name;
+    };
+    auto knownRace = [&](const std::string& r) {
+        for (const char* k : kRaces)
+            if (r == k) return true;
+        return false;
+    };
+    int slot = 0;
+    for (const data::StoreCategory* c : picked) {
+        if (slot >= 4) break;
+        const size_t before = store_.size();
+        std::vector<data::StoreOffer> offers = c->items;
+        if (c->type == 'S')
+            for (size_t i = c->guaranteed.size(); i-- > 0;) {
+                data::StoreOffer o;
+                o.blueprint = c->guaranteed[i];
+                offers.insert(offers.begin(), o);
+            }
+        for (const data::StoreOffer& o : offers) {
+            if (store_.size() - before >= 3) break;
+            std::string name;
+            int cost = 0;
+            const data::ShipSystemDef* sys = nullptr;
+            for (int tries = 0; tries < 8 && !cost; ++tries) {
+                name = o.blueprint.empty() ? std::string() : resolve(o.blueprint);
+                if (c->type == 'W') {
+                    const auto& l = bps_->lootWeapons();
+                    if (name.empty() && !l.empty()) name = l[rng_.below(uint32_t(l.size()))]->name;
+                    if (const data::WeaponBlueprint* w = bps_->weapon(name.c_str())) cost = w->cost > 0 ? w->cost : 1;
+                } else if (c->type == 'D') {
+                    const auto& l = bps_->lootDrones();
+                    if (name.empty() && !l.empty()) name = l[rng_.below(uint32_t(l.size()))]->name;
+                    if (const data::DroneBlueprint* d = bps_->drone(name.c_str())) cost = d->cost > 0 ? d->cost : 1;
+                } else if (c->type == 'A') {
+                    const auto& l = bps_->lootAugments();
+                    if (name.empty() && !l.empty()) name = l[rng_.below(uint32_t(l.size()))]->name;
+                    if (const data::ItemInfo* a = bps_->augment(name.c_str())) cost = a->cost > 0 ? a->cost : 1;
+                } else if (c->type == 'C') {
+                    if (name.empty()) name = kRaces[rng_.below(uint32_t(sizeof kRaces / sizeof kRaces[0]))];
+                    if (knownRace(name)) {  // the mod's new races come with stage D
+                        const data::ItemInfo* ci = bps_->crew(name.c_str());
+                        cost = ci && ci->cost > 0 ? ci->cost : 45;
+                    }
+                } else if (const data::ShipBlueprint* sb = player_->blueprint()) {
+                    for (const data::ShipSystemDef& d : sb->systems)
+                        if (name == data::systemName(d.id) && canInstall(d)) sys = &d;
+                    const data::ItemInfo* si = sys ? bps_->systemInfo(name.c_str()) : nullptr;
+                    cost = si ? si->cost : 0;
+                }
+                for (const StoreItem& it : store_)
+                    if (c->type != 'C' && it.name == name) cost = 0;
+                if (o.blueprint.empty() == false && !bps_->list(o.blueprint.c_str())) break;
+            }
+            if (!cost) continue;
+            int price = o.price >= 0 ? o.price : cost;
+            price = o.flat ? price + int(o.modifier) : int(float(price) * o.modifier);
+            if (price < 0) price = 0;
+            const StoreItem::Kind kind = c->type == 'W'   ? StoreItem::Weapon
+                                         : c->type == 'D' ? StoreItem::Drone
+                                         : c->type == 'A' ? StoreItem::Augment
+                                         : c->type == 'C' ? StoreItem::Crew
+                                                          : StoreItem::System;
+            std::string label = itemTitle(name);
+            if (kind == StoreItem::System) {
+                const data::ItemInfo* si = bps_->systemInfo(name.c_str());
+                label = "System: " + std::string(si && !si->titleId.empty() ? text_->get(si->titleId.c_str()) : name.c_str());
+                name = si->name;
+            }
+            StoreItem& it = add(kind, name, label, price, slot, 1);
+            if (kind == StoreItem::Crew) it.hire = rollHire(it.name.c_str());
+        }
+        if (store_.size() > before) ++slot;
+    }
+    return slot > 0 || !cs.resources.empty();
+}
+
 void Run::genStore() {
     store_.clear();
     auto add = [&](StoreItem::Kind k, const std::string& name, const std::string& label, int price, int slot,

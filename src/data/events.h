@@ -68,6 +68,7 @@ struct VarOp {
 
 struct EventDef {
     std::vector<VarOp> vars;
+    core::Str storeId;  // <store>ID</store>: a Hyperspace custom store
     core::Str name;
     TextRef text;
     bool unique = false;

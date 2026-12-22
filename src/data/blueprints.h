@@ -117,6 +117,29 @@ struct ShipBlueprint {
     const ShipSystemDef* system(SystemId id) const;
 };
 
+// Hyperspace <customStore> (hyperspace.xml): what a mod's store sells.
+struct StoreOffer {
+    std::string blueprint;  // blueprint or blueprintList name; empty = a random one of the category
+    int price = -1;         // -1 = the blueprint's cost
+    float modifier = 1.0f;  // multiplies the price, or is added to it when flat
+    bool flat = false;
+};
+struct StoreCategory {
+    char type = 'W';  // Weapons, Drones, Augments, Crew, Systems
+    int group = 0;    // > 0: one category of the group is picked
+    int chance = 100, weight = 100;
+    std::vector<StoreOffer> items;
+    std::vector<std::string> guaranteed;  // system names
+};
+struct StoreResource {
+    std::string type;  // fuel / missiles / drones
+    int min = 0, max = 0;
+};
+struct CustomStore {
+    std::vector<StoreResource> resources;
+    std::vector<StoreCategory> categories;
+};
+
 class Blueprints {
 public:
     // Loads ship blueprints from the standard data files (later files override by name).
@@ -137,6 +160,10 @@ public:
     float augValue(const char* name) const;
     // Player ship names in stable order (base game, then AE variants).
     const std::vector<std::string>& playerShips() const { return playerShips_; }
+    const CustomStore* customStore(const std::string& id) const {
+        const auto it = stores_.find(id);
+        return it == stores_.end() ? nullptr : &it->second;
+    }
     // Hyperspace <hiddenAug>: augments a ship has without showing them (choices require them).
     void addHiddenAugment(const std::string& ship, const std::string& aug) { hidden_[ship].push_back(aug); }
     bool hiddenAugment(const std::string& ship, const char* aug) const {
@@ -166,6 +193,8 @@ private:
     void parseWeapon(const core::XmlNode* n);
     void parseDrone(const core::XmlNode* n);
     std::vector<std::string> playerShips_;
+    std::unordered_map<std::string, CustomStore> stores_;
+    void loadStores(const core::Pak& pak);
     std::unordered_map<std::string, std::vector<std::string>> hidden_;
     std::vector<std::string> enemyShips_;
 };

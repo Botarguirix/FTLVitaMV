@@ -266,7 +266,48 @@ float Blueprints::augValue(const char* name) const {
     return it == augs_.end() ? 0.0f : it->second;
 }
 
+void Blueprints::loadStores(const core::Pak& pak) {
+    core::XmlDoc hs;
+    if (!hs.load(pak, "data/hyperspace.xml")) return;
+    for (const core::XmlNode* sec = hs.ftl()->first("store"); sec; sec = sec->nextNamed("store"))
+        for (const core::XmlNode* cs = sec->first("customStore"); cs; cs = cs->nextNamed("customStore")) {
+            const char* id = cs->attr("id");
+            if (!id) continue;
+            CustomStore st;
+            for (const core::XmlNode* r = cs->first("resource"); r; r = r->nextNamed("resource")) {
+                const core::XmlNode* n = r->first("count");
+                if (const char* t = r->childText("type"))
+                    st.resources.push_back(StoreResource{t, n ? n->attrInt("min") : 0, n ? n->attrInt("max") : 0});
+            }
+            for (const core::XmlNode* c = cs->first("category"); c; c = c->nextNamed("category")) {
+                const std::string type = str(c->attr("type"));
+                if (type.empty()) continue;
+                StoreCategory cat;
+                cat.type = type[0] == 'S' ? 'S' : type[0];
+                cat.group = c->attrInt("group");
+                cat.chance = c->childText("chance") ? c->childInt("chance") : 100;
+                cat.weight = c->childText("groupChance") ? c->childInt("groupChance") : cat.chance;
+                for (const core::XmlNode* i = c->first("item"); i; i = i->nextNamed("item")) {
+                    StoreOffer o;
+                    if (const char* b = i->childText("blueprint")) o.blueprint = b;
+                    if (i->childText("price")) o.price = i->childInt("price");
+                    if (const core::XmlNode* m = i->first("modifier")) {
+                        o.modifier = m->text ? float(atof(m->text)) : 1.0f;
+                        o.flat = m->attrBool("flat");
+                    }
+                    cat.items.push_back(o);
+                }
+                if (const core::XmlNode* g = c->first("guaranteedSystems"))
+                    for (const core::XmlNode* s = g->first(); s; s = s->next) cat.guaranteed.push_back(s->name);
+                st.categories.push_back(std::move(cat));
+            }
+            stores_[id] = std::move(st);
+        }
+    if (!stores_.empty()) plat::log("mods: %u custom stores", unsigned(stores_.size()));
+}
+
 bool Blueprints::load(const core::Pak& pak) {
+    loadStores(pak);
     for (const char* f : kFiles) {
         core::XmlDoc doc;
         if (!doc.load(pak, f)) continue;
