@@ -159,7 +159,11 @@ def _convert_hd(name: str, scale: float, grid: tuple[int, int] | None):
         px = img.scale_image(im, min(1.0, scale * img.HD_FACTOR), grid)
     h, w = px.shape[:2]
     if w > img.HD_MAX_TEX or h > img.HD_MAX_TEX:
-        px = img.scale_image(im, min(img.HD_MAX_TEX / ow, img.HD_MAX_TEX / oh) * 0.999, grid)
+        fit = min(img.HD_MAX_TEX / ow, img.HD_MAX_TEX / oh) * 0.999
+        px = img.scale_image(im, fit, grid)
+        while max(px.shape[:2]) > img.HD_MAX_TEX:
+            fit *= 0.98
+            px = img.scale_image(im, fit, grid)
     payload, info = img.encode_hd(px, (ow, oh))
     info.update(name=name, orig_w=ow, orig_h=oh, grid=grid, warn=None)
     return name, payload, info, None
@@ -188,6 +192,9 @@ def _convert_image(job: tuple[str, float, tuple[int, int] | None, str | None]):
             # Too big even after scaling: shrink to fit (records warning).
             fit = min(img.MAX_TEX / ow, img.MAX_TEX / oh) * 0.999
             px = img.scale_image(im, fit, grid)
+            while max(px.shape[:2]) > img.MAX_TEX:  # animation frames round up, step down until it fits
+                fit *= 0.98
+                px = img.scale_image(im, fit, grid)
             warn = f"shrunk to fit 512 (scale {fit:.3f})"
         else:
             warn = None

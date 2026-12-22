@@ -39,9 +39,26 @@ def _pow2(n: int, lo: int) -> int:
     return p
 
 
+def _strip_png(data: bytes) -> bytes:
+    """Keep only the chunks that define the picture (some mod PNGs carry metadata with a bad CRC)."""
+    out, p = [data[:8]], 8
+    while p + 12 <= len(data):
+        n = int.from_bytes(data[p:p + 4], "big")
+        if data[p + 4:p + 8] in (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"):
+            out.append(data[p:p + n + 12])
+        p += n + 12
+    return b"".join(out)
+
+
 def load_rgba(data: bytes) -> Image.Image:
-    im = Image.open(io.BytesIO(data))
-    im.load()
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.load()
+    except (OSError, SyntaxError):
+        if data[:8] != b"\x89PNG\r\n\x1a\n":
+            raise
+        im = Image.open(io.BytesIO(_strip_png(data)))
+        im.load()
     return im.convert("RGBA")
 
 
