@@ -39,8 +39,19 @@ struct RaceTraits {
     bool drainsO2 = false;  // lanius
     bool drone = false;     // boarding / internal drone: no O2, no healing
     bool ionizer = false;   // ion intruder drone: ionizes systems, never fights crew
+    float hurtMul = 1;      // melee damage taken (mod races)
+    float fireHurtMul = 1;  // fire damage taken (mod races)
 };
 RaceTraits raceTraits(const std::string& race);
+
+// Hyperspace <race> (hyperspace.xml): a mod's crew races, and its changes to the vanilla ones.
+struct ModRace {
+    RaceTraits traits;
+    std::string base;  // <animBase>: whose animations to use where the race has none
+    std::vector<std::string> deathSounds;
+};
+void addModRace(const std::string& name, const ModRace& r);
+const ModRace* modRace(const std::string& name);
 
 // Crew skills (wiki "Crew skills"): XP is earned by doing the job; level 1 at one step, level 2
 // (mastery) at two steps. docs/mechanics/crew.md "Skills".

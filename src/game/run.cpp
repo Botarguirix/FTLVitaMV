@@ -1105,6 +1105,12 @@ bool Run::reqMet(const data::ChoiceDef& c) const {
         return s && inRange(s->capacity);
     }
     static const char* const kAllRaces[] = {"human", "engi", "mantis", "rock", "energy", "slug", "anaerobic", "crystal"};
+    if (modRace(r)) {  // a mod race: how many of the living crew are of it
+        int n = 0;
+        for (int i = 0; i < player_->crewCount(); ++i)
+            n += player_->crew(i).alive && !player_->hostile(player_->crew(i)) && player_->crew(i).race == r;
+        return inRange(n);
+    }
     for (const char* race : kAllRaces)
         if (c.req == race) {
             int n = 0;
@@ -2195,7 +2201,7 @@ bool Run::genCustomStore(const data::CustomStore& cs) {
     auto knownRace = [&](const std::string& r) {
         for (const char* k : kRaces)
             if (r == k) return true;
-        return false;
+        return modRace(r) != nullptr;
     };
     int slot = 0;
     for (const data::StoreCategory* c : picked) {

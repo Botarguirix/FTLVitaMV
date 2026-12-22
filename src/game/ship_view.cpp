@@ -220,6 +220,12 @@ const ShipView::RaceGfx* ShipView::race(const std::string& name) const {
             if (act == 5) snprintf(an, sizeof an, "%s_repair", raceName);
             else snprintf(an, sizeof an, "%s_%s_%s", raceName, kAct[act], dir);
             const data::Anim* a = anims_->anim(an);
+            const ModRace* mr = a ? nullptr : modRace(raceName);
+            if (mr && !mr->base.empty()) {  // a mod race without its own animation: its base race's
+                if (act == 5) snprintf(an, sizeof an, "%s_repair", mr->base.c_str());
+                else snprintf(an, sizeof an, "%s_%s_%s", mr->base.c_str(), kAct[act], dir);
+                a = anims_->anim(an);
+            }
             if (!a && (act < 2 || act >= 4)) {  // walk / type / fire / repair: human art for races without their own
                 if (act == 5) snprintf(an, sizeof an, "human_repair");
                 else snprintf(an, sizeof an, "human_%s_%s", kAct[act], dir);

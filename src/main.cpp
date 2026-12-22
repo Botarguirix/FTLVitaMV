@@ -2523,7 +2523,9 @@ struct ShipViewer {
     void deathSfx(const game::Crew& c, float pan) {
         if (!audio) return;
         static const std::vector<std::string> kHuman = {"death1", "death2"}, kFemale = {"femaleDeath1", "femaleDeath2", "femaleDeath3"};
-        if (c.race == "human") audio->playOne(c.female ? kFemale : kHuman, pan);
+        const game::ModRace* mr = game::modRace(c.race);
+        if (mr && !mr->deathSounds.empty()) audio->playOne(mr->deathSounds, pan);
+        else if (c.race == "human") audio->playOne(c.female ? kFemale : kHuman, pan);
         else if (c.race == "rock") sfx("rockDeath", pan);
         else if (c.race == "mantis") sfx("mantisDeath", pan);
         else if (c.race == "crystal") sfx("crystalDeath", pan);
@@ -5277,6 +5279,45 @@ int main(int, char**) {
                     for (const core::XmlNode* a = s->first("hiddenAug"); n && a; a = a->nextNamed("hiddenAug"))
                         if (a->text) bps.addHiddenAugment(n, a->text);
                 }
+            int races = 0;
+            for (const core::XmlNode* sec = hs.ftl()->first("crew"); sec; sec = sec->nextNamed("crew"))
+                for (const core::XmlNode* r = sec->first("race"); r; r = r->nextNamed("race")) {
+                    const char* n = r->attr("name");
+                    if (!n) continue;
+                    game::ModRace m;
+                    m.traits = game::raceTraits(n);  // vanilla races keep what the mod doesn't change
+                    game::RaceTraits& t = m.traits;
+                    auto num = [&](const char* tag, float& v) {
+                        const char* s = r->childText(tag);
+                        if (s) v = float(atof(s));
+                    };
+                    auto flag = [&](const char* tag, bool def) {
+                        const char* s = r->childText(tag);
+                        return s ? strstr(s, "true") != nullptr : def;
+                    };
+                    num("maxHealth", t.maxHp);
+                    num("repairSpeed", t.repairMul);
+                    num("fireRepairMultiplier", t.fireMul);
+                    num("moveSpeedMultiplier", t.moveMul);
+                    num("damageMultiplier", t.fightMul);
+                    num("suffocationModifier", t.suffocateMul);
+                    num("damageTakenMultiplier", t.hurtMul);
+                    num("fireDamageMultiplier", t.fireHurtMul);
+                    t.fireImmune = !flag("canBurn", !t.fireImmune);
+                    t.needsO2 = flag("canSuffocate", t.needsO2);
+                    t.drainsO2 = flag("isAnaerobic", t.drainsO2);
+                    if (!flag("canFight", true)) t.fightMul = 0;
+                    if (!flag("canRepair", true)) t.repairMul = 0;
+                    if (const char* s = r->childText("bonusPower")) t.powers = atoi(s) > 0;
+                    if (const char* s = r->childText("animBase")) m.base = s;
+                    if (const core::XmlNode* ds = r->first("deathSounds"))
+                        for (const core::XmlNode* d = ds->first("deathSound"); d; d = d->nextNamed("deathSound"))
+                            if (d->text && std::find(m.deathSounds.begin(), m.deathSounds.end(), d->text) == m.deathSounds.end())
+                                m.deathSounds.push_back(d->text);
+                    game::addModRace(n, m);
+                    ++races;
+                }
+            plat::log("mods: hyperspace.xml, %d crew races", races);
             plat::log("mods: hyperspace.xml, %d hangar ships added", added);
         }
     }

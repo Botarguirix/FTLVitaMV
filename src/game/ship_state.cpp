@@ -1,5 +1,6 @@
 #include "game/ship_state.h"
 
+#include <unordered_map>
 #include <math.h>
 #include <string.h>
 
@@ -114,7 +115,18 @@ float WeaponState::chargeFrac() const {
     return cd > 0 ? fminf(1.0f, charge / cd) : 0;
 }
 
+static std::unordered_map<std::string, ModRace>& modRaces() {
+    static std::unordered_map<std::string, ModRace> m;
+    return m;
+}
+void addModRace(const std::string& name, const ModRace& r) { modRaces()[name] = r; }
+const ModRace* modRace(const std::string& name) {
+    const auto it = modRaces().find(name);
+    return it == modRaces().end() ? nullptr : &it->second;
+}
+
 RaceTraits raceTraits(const std::string& r) {
+    if (const ModRace* m = modRace(r)) return m->traits;
     RaceTraits t;
     if (r == "engi") { t.repairMul = 2.0f; t.fightMul = 0.5f; }
     else if (r == "mantis") { t.repairMul = 0.5f; t.moveMul = 1.2f; t.fightMul = 1.5f; }
@@ -1315,7 +1327,7 @@ void Ship::tickFights(float dt) {
         if (fabsf(dx) >= fabsf(dy) && fabsf(dx) > 0.01f) c.facing = dx > 0 ? Facing::Right : Facing::Left;
         else if (fabsf(dy) > 0.01f) c.facing = dy > 0 ? Facing::Down : Facing::Up;
         const bool wasUp = t.hp > 0;
-        t.hp -= kCrewDps * c.traits.fightMul * c.combatSkillMul() * dt;
+        t.hp -= kCrewDps * c.traits.fightMul * t.traits.hurtMul * c.combatSkillMul() * dt;
         if (wasUp && t.hp <= 0 && !t.traits.drone) {
             c.addXp(SK_COMBAT);  // wiki: the killing blow
             if (c.trueOwner() == 0) ++c.kills;  // score screen crew record
@@ -2007,7 +2019,7 @@ void Ship::tickCrewHazards(float dt) {
         // wiki "Fires": 2.128 hp/s for each fire in the room, wherever in the room (rock / drones immune).
         if (!c.traits.fireImmune) {
             const int fires = roomFires(c.room);
-            if (fires > 0) c.hp -= kFireDps * float(fires) * dt;
+            if (fires > 0) c.hp -= kFireDps * float(fires) * dt * c.traits.fireHurtMul;
         }
         if (med && med->power > 0 && c.room == med->room && !c.traits.drone) {
             // wiki "Medbay": 6.4 / 9.6 / 19.2 hp/s by power; hacked: 13 hp/s damage

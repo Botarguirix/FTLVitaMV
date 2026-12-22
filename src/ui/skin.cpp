@@ -1,3 +1,4 @@
+#include "game/ship_state.h"
 #include "ui/skin.h"
 
 #include <math.h>
@@ -287,6 +288,11 @@ int Skin::crew(const char* race, bool female, float x, float y, float scale) con
     char an[64];
     snprintf(an, sizeof an, "%s_walk_down", race);
     const data::Anim* a = anims->anim(an);
+    const game::ModRace* mr = a ? nullptr : game::modRace(race);
+    if (mr && !mr->base.empty()) {
+        snprintf(an, sizeof an, "%s_walk_down", mr->base.c_str());
+        a = anims->anim(an);
+    }
     if (!a) a = anims->anim("human_walk_down");
     const data::AnimSheet* sh = a ? anims->sheet(a->sheet.c_str()) : nullptr;
     if (!sh || sh->fw <= 0 || sh->fh <= 0) return 0;
