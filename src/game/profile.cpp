@@ -1,5 +1,6 @@
 #include "game/profile.h"
 
+#include <deque>
 #include <string.h>
 
 #include <utility>
@@ -30,14 +31,30 @@ constexpr int kProfileVersion = 1;
 
 }  // namespace
 
-int Profile::familyCount() { return kCount; }
-const ShipFamily& Profile::family(int i) { return kFamilies[i]; }
+namespace {
+struct ModFamily {
+    std::string base;
+    ShipFamily f;
+};
+std::deque<ModFamily> g_modFamilies;  // deque: the c_str() pointers stay valid
+}  // namespace
+
+int Profile::familyCount() { return kCount + int(g_modFamilies.size()); }
+const ShipFamily& Profile::family(int i) { return i < kCount ? kFamilies[i] : g_modFamilies[size_t(i - kCount)].f; }
+
+void Profile::addModFamily(const std::string& base, int layouts) {
+    if (base.empty() || familyOf(base) >= 0) return;
+    g_modFamilies.push_back(ModFamily{base, ShipFamily{}});
+    ModFamily& m = g_modFamilies.back();
+    m.f = ShipFamily{m.base.c_str(), m.base.c_str(), "", -1, layouts, -1};
+}
 
 int Profile::familyOf(const std::string& bp) {
-    for (int i = 0; i < kCount; ++i) {
-        const size_t n = strlen(kFamilies[i].base);
-        if (bp.compare(0, n, kFamilies[i].base) != 0) continue;
-        if (bp.size() == n || bp == std::string(kFamilies[i].base) + "_2" || bp == std::string(kFamilies[i].base) + "_3")
+    for (int i = 0; i < familyCount(); ++i) {
+        const char* base = family(i).base;
+        const size_t n = strlen(base);
+        if (bp.compare(0, n, base) != 0) continue;
+        if (bp.size() == n || bp == std::string(base) + "_2" || bp == std::string(base) + "_3")
             return i;
     }
     return -1;
@@ -52,7 +69,7 @@ int Profile::layoutOf(const std::string& bp) {
 }
 
 std::string Profile::blueprint(int fam, int layout) {
-    std::string s = kFamilies[fam].base;
+    std::string s = family(fam).base;
     if (layout == 1) s += "_2";
     if (layout == 2) s += "_3";
     return s;
@@ -61,7 +78,8 @@ std::string Profile::blueprint(int fam, int layout) {
 bool Profile::unlocked(const std::string& bp) const {
     const int f = familyOf(bp);
     if (f < 0) return false;
-    if (layoutOf(bp) >= kFamilies[f].layouts) return false;
+    if (layoutOf(bp) >= family(f).layouts) return false;
+    if (f >= kCount) return true;
     return (f == kKestrel && layoutOf(bp) == 0) || layouts_.count(bp) != 0;
 }
 

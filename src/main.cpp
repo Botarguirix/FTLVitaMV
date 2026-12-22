@@ -38,6 +38,7 @@
 #include "ui/run_ui.h"
 #include "ui/credits.h"
 #include "ui/score_ui.h"
+#include "core/xml.h"
 #include "ui/hangar.h"
 #include "gfx/debug_text.h"
 #include "gfx/font.h"
@@ -5255,6 +5256,24 @@ int main(int, char**) {
     static data::EventDb events;
     core::mem::checkpoint("owner check");
     bps.load(pak);
+    {  // Hyperspace ship list (only mods have this file)
+        core::XmlDoc hs;
+        if (hs.load(pak, "data/hyperspace.xml")) {
+            int added = 0;
+            if (const core::XmlNode* ships = hs.ftl()->first("ships"))
+                for (const core::XmlNode* s = ships->first("ship"); s; s = s->nextNamed("ship")) {
+                    const char* n = s->attr("name");
+                    if (!n || !bps.ship(n)) continue;
+                    const char* b = s->attr("b");
+                    const char* c = s->attr("c");
+                    const int layouts = c && !strcmp(c, "true") ? 3 : b && !strcmp(b, "true") ? 2 : 1;
+                    const int before = game::Profile::familyCount();
+                    game::Profile::addModFamily(n, layouts);
+                    added += game::Profile::familyCount() - before;
+                }
+            plat::log("mods: hyperspace.xml, %d hangar ships added", added);
+        }
+    }
     core::mem::checkpoint("blueprints");
     anims.load(pak);
     core::mem::checkpoint("animations");

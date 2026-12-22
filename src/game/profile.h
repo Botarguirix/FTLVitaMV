@@ -45,6 +45,8 @@ struct CrewRecord {
 class Profile {
 public:
     static int familyCount();
+    // Ships a mod adds to the hangar (hyperspace.xml <ships>), after the game's own; no unlock rules yet.
+    static void addModFamily(const std::string& base, int layouts);
     static const ShipFamily& family(int i);
     static int familyOf(const std::string& bp);  // -1 if not a hangar ship
     static int layoutOf(const std::string& bp);  // 0 = A, 1 = B, 2 = C

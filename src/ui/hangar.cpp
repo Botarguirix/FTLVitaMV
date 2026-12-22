@@ -307,10 +307,11 @@ void Hangar::cycle(int dir) {
 }
 
 void Hangar::randomShip() {
-    int opts[32], n = 0;
+    std::vector<int> opts;
     for (int f = 0; f < game::Profile::familyCount(); ++f)
-        for (int l = 0; l < 3 && n < 32; ++l)
-            if (unlocked(f, l)) opts[n++] = f * 4 + l;
+        for (int l = 0; l < 3; ++l)
+            if (unlocked(f, l)) opts.push_back(f * 4 + l);
+    const int n = int(opts.size());
     if (n == 0) return;
     int pick = opts[xorshift(rng_) % uint64_t(n)];
     if (n > 1 && pick == fam_ * 4 + layout_) pick = opts[(xorshift(rng_) % uint64_t(n - 1) + 1 + 0) % uint64_t(n)];
@@ -398,10 +399,11 @@ void Hangar::updateGrid(const plat::InputState& in) {
     using namespace plat;
     const int n = game::Profile::familyCount(), cols = 5;
     int s = gridSel_;
-    if (in.pressed & BTN_LEFT) s = s % cols == 0 ? s + cols - 1 : s - 1;
-    if (in.pressed & BTN_RIGHT) s = s % cols == cols - 1 ? s - cols + 1 : s + 1;
-    if (in.pressed & (BTN_UP | BTN_DOWN)) s = (s + cols) % (2 * cols);
-    if (s >= n) s = gridSel_;
+    // Ten ships per page; left / right walk the whole list, up / down jump a row (across pages).
+    if (in.pressed & BTN_LEFT) s = (s + n - 1) % n;
+    if (in.pressed & BTN_RIGHT) s = (s + 1) % n;
+    if (in.pressed & BTN_UP) s = s >= cols ? s - cols : s;
+    if (in.pressed & BTN_DOWN) s = s + cols < n ? s + cols : s;
     if (s != gridSel_) sound = "hoverBeep";
     gridSel_ = s;
     if (in.pressed & BTN_L) gridType_ = (gridType_ + 2) % 3;
@@ -843,8 +845,9 @@ void Hangar::drawGrid() const {
     skin.panel(wx + 4, wy + 21, ww - 8, wh - 25);
     const int cw = 82, ch = 52, gx = 8, x0 = wx + (ww - (5 * cw + 4 * gx)) / 2, y0 = wy + 28;
     const int rowH = ch + 20;
-    for (int f = 0; f < game::Profile::familyCount() && f < 10; ++f) {
-        const int cx = x0 + (f % 5) * (cw + gx), cy = y0 + (f / 5) * rowH;
+    const int first = gridSel_ / 10 * 10;
+    for (int f = first; f < game::Profile::familyCount() && f < first + 10; ++f) {
+        const int cx = x0 + (f % 5) * (cw + gx), cy = y0 + ((f - first) / 5) * rowH;
         const bool ex = exists(f, gridType_), un = unlocked(f, gridType_), sel = f == gridSel_;
         const char* btn = sel ? "img/customizeUI/ship_list_button_select2.png"
                           : !ex ? "img/customizeUI/ship_list_button_off.png"
@@ -900,6 +903,11 @@ void Hangar::drawGrid() const {
         const bool ex = exists(gridSel_, gridType_);
         std::string name = shipClassName(*text, *bps, game::Profile::blueprint(gridSel_, 0));
         name += std::string("  -  Type ") + char('A' + gridType_);
+        if (game::Profile::familyCount() > 10) {
+            char pg[32];
+            snprintf(pg, sizeof pg, "   %d / %d", gridSel_ + 1, game::Profile::familyCount());
+            name += pg;
+        }
         lines(*skin.body, x0, iy, iw, name, kSel, 1, 12);
         std::string info;
         if (!ex) info = std::string("This ship has no Type ") + char('A' + gridType_) + " layout.";
@@ -967,8 +975,9 @@ void Hangar::draw() {
     if (grid_) {
         const int wx = 8, wy = 4, ww = 464, cw = 82, ch = 52, gx = 8, x0 = wx + (ww - (5 * cw + 4 * gx)) / 2, y0 = wy + 28;
         for (int t = 0; t < 3; ++t) touch::add(wx + 200 + t * 72, wy + 3, 66, 15, &gridType_, t, 0);
-        for (int f = 0; f < game::Profile::familyCount() && f < 10; ++f)
-            touch::add(x0 + (f % 5) * (cw + gx), y0 + (f / 5) * (ch + 20), cw, ch + 18, &gridSel_, f, f == gridSel_ ? plat::BTN_CROSS : 0);
+        const int first = gridSel_ / 10 * 10;
+        for (int f = first; f < game::Profile::familyCount() && f < first + 10; ++f)
+            touch::add(x0 + (f % 5) * (cw + gx), y0 + ((f - first) / 5) * (ch + 20), cw, ch + 18, &gridSel_, f, f == gridSel_ ? plat::BTN_CROSS : 0);
         touch::add(0, 256, plat::kScreenW, 16, nullptr, 0, plat::BTN_CIRCLE);
     } else if (renameTarget_ == -2) {
         for (int i = 0; i < kWidgets; ++i)
