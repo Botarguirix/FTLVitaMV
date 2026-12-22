@@ -2782,7 +2782,7 @@ struct ShipViewer {
                 }
                 add(Item::Choice, kModFont, "Font: < %s >", nm);
                 snprintf(out[n - 1].note, sizeof out[n - 1].note,
-                         "%d of %d%s. Left / Right: pick, X: apply. Own .ttf: ux0:data/FTLPSP/fuentes/", modFont + 1,
+                         "%d of %d%s. Left / Right: pick, X: apply. Own .ttf: ux0:data/FTLMV/fuentes/", modFont + 1,
                          fontCount + 1, modFont != appliedFont ? " (not applied)" : "");
                 add(Item::Toggle, kModTouch, "Touch: %s", modTouch ? "On" : "Off");
                 snprintf(out[n - 1].note, sizeof out[n - 1].note, "%s",
@@ -5157,7 +5157,7 @@ bool firstRunConvert(const char* dir) {
     snprintf(out, sizeof out, "%sFTLPSP.PAK", dir);
     snprintf(part, sizeof part, "%sFTLPSP.PAK.part", dir);
     if (!fileExists(dat) || !exe[0]) {
-        fatalScreen("FIRST RUN: GAME FILES NEEDED.\n\nCopy these 2 files from your PC\n(Steam: FTL Faster Than Light)\nto ux0:data/FTLPSP/\n\n  ftl.dat\n  FTLGame.exe\n\nThen open the app again.");
+        fatalScreen("FIRST RUN: GAME FILES NEEDED.\n\nCopy these 2 files from your PC\n(Steam: FTL Faster Than Light)\nto ux0:data/FTLMV/\n\n  ftl.dat\n  FTLGame.exe\n\nThen open the app again.");
         return false;
     }
     const uint64_t t0 = plat::timeUs();

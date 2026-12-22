@@ -1,3 +1,8 @@
+> **FTL Vita MV** — experimental branch of [FTLVita](https://github.com/Botarguirix/FTLVita) that aims at
+> Hyperspace-based content such as FTL: Multiverse. **None of that works yet.** Its own app id (`FTLM00001`) and data
+> folder (`ux0:data/FTLMV/`), so both apps can be installed. The text below describes the base it starts from.
+> Engine by Monk1mmmmm ([ftl-psp](https://github.com/Monk1mmmmm/ftl-psp), MIT).
+
 # FTLVita — FTL: Faster Than Light en PS Vita / on PS Vita
 
 **ULTRA IA VIBECODED!**

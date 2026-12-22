@@ -95,7 +95,7 @@ if(PSP)
     BUILD_PRX
   )
 elseif(VITASDK)
-  # PS Vita (VitaSDK toolchain): vitaGL fixed function, data in ux0:data/FTLPSP/ (README "PS Vita").
+  # PS Vita (VitaSDK toolchain): vitaGL fixed function, data in ux0:data/FTLMV/ (README "PS Vita").
   include("${VITASDK}/share/vita.cmake" REQUIRED)
   # On-device converter (first launch: ftl.dat + game exe -> FTLPSP.PAK, same output as tools/convert.py --hd).
   set(VITA_CONVERT_SRC src/convert/convert_run.cpp src/convert/convert_mem.cpp src/convert/convert_img.cpp src/convert/convert_dat.cpp
@@ -145,7 +145,7 @@ elseif(VITASDK)
       FILE ${LA}/startup.png sce_sys/livearea/contents/startup.png
       FILE ${LA}/template.xml sce_sys/livearea/contents/template.xml)
   endif()
-  vita_create_vpk(FTLVita.vpk FTLP00001 eboot.bin VERSION 00.09 NAME "FTL Vita"
+  vita_create_vpk(FTLVitaMV.vpk FTLM00001 eboot.bin VERSION 00.01 NAME "FTL Vita MV"
     ${VITA_ART}
     ${VITA_FONT_FILES}
     FILE ${CMAKE_SOURCE_DIR}/res/fuentes/licencias fuentes/licencias)

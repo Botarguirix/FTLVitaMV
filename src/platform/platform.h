@@ -65,7 +65,7 @@ struct TexDesc {
 // textures load, so a change applies to textures loaded afterwards (the menu asks for a restart).
 bool hdAvailable();
 // TrueType fonts the player can pick in MODS > Font, as full paths: PS Vita app0:fuentes/ (bundled, OFL) then
-// ux0:data/FTLPSP/fuentes/ (the player's own), each by name. Returns how many (0 on other platforms).
+// ux0:data/FTLMV/fuentes/ (the player's own), each by name. Returns how many (0 on other platforms).
 constexpr int kFontPathMax = 160;
 int fontFiles(char (*paths)[kFontPathMax], int max);
 bool hdTextures();
@@ -110,7 +110,7 @@ bool makeDir(const char* path);  // true if it exists afterwards
 // One operation at a time. It runs across frames (endFrame drives it) while the game keeps
 // drawing; during a list dialog pollInput reports no buttons. Desktop list dialogs pick by
 // themselves: FTLPSP_PICKSLOT=<slot>, else the newest save (load) / the first free slot (save).
-constexpr const char* kSaveGame = "FTLP00001";
+constexpr const char* kSaveGame = "FTLM00001";
 enum class SaveOp : uint8_t { Read, Write, Delete, ListLoad, ListSave };
 enum class SaveStatus : uint8_t { Idle, Busy, Done, NoData, Cancelled, Failed };
 constexpr uint32_t kSaveMaxBytes = 128 * 1024;

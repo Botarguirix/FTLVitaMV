@@ -1,6 +1,6 @@
 // PS Vita backend for ftl-psp (third_party/ftl-psp): vitaGL fixed function, sceCtrl, sceAudioOut.
 // The game keeps its 480x272 logical screen; the projection maps it 2:1 onto the 960x544 display.
-// Data lives in ux0:data/FTLPSP/ (FTLPSP.PAK + the game executable it was converted from, log.txt,
+// Data lives in ux0:data/FTLMV/ (FTLPSP.PAK + the game executable it was converted from, log.txt,
 // env.txt with FTLPSP_* test variables, SAVEDATA/ with the saves as plain files).
 #include "platform/platform.h"
 
@@ -40,7 +40,7 @@ extern "C" int setenv(const char*, const char*, int);  // newlib; hidden by -std
 namespace plat {
 namespace {
 
-constexpr const char* kDir = "ux0:data/FTLPSP/";
+constexpr const char* kDir = "ux0:data/FTLMV/";
 constexpr int kDisplayW = 960, kDisplayH = 544;
 
 FILE* g_log = nullptr;
@@ -166,7 +166,7 @@ void flushTriangles() {
 
 bool init() {
     mkdir("ux0:data", 0777);
-    mkdir("ux0:data/FTLPSP", 0777);
+    mkdir("ux0:data/FTLMV", 0777);
     char path[128];
     snprintf(path, sizeof path, "%slog.txt", kDir);
     g_log = fopen(path, "w");
@@ -510,7 +510,7 @@ bool makeDir(const char* path) {
     return mkdir(path, 0777) == 0;
 }
 
-// ---- Save data: plain files in ux0:data/FTLPSP/SAVEDATA/<kSaveGame><slot>/ (as the desktop build).
+// ---- Save data: plain files in ux0:data/FTLMV/SAVEDATA/<kSaveGame><slot>/ (as the desktop build).
 // List dialogs pick by themselves: the newest save (load) or the first free slot (save).
 namespace {
 constexpr int kMaxSlots = 16;
@@ -717,7 +717,7 @@ const char* dataDir() { return kDir; }
 bool hdAvailable() { return true; }
 
 int fontFiles(char (*paths)[kFontPathMax], int max) {
-    static const char* kDirs[] = {"app0:fuentes/", "ux0:data/FTLPSP/fuentes/"};
+    static const char* kDirs[] = {"app0:fuentes/", "ux0:data/FTLMV/fuentes/"};
     int n = 0;
     for (const char* dir : kDirs) {
         std::vector<std::string> names;
