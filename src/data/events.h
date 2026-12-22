@@ -9,6 +9,7 @@
 
 #include "core/str.h"
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace core { class Pak; struct XmlNode; class Rng; }
@@ -52,11 +53,21 @@ struct ChoiceDef {
     EventRef event;
     core::Str req;  // system / race / blueprint / list name
     int lvl = 0, maxLvl = 0;
+    bool hasLvl = false, hasMaxLvl = false;  // mod variables tell lvl="0" from no lvl
     int maxGroup = -1;  // max_group: of the choices sharing a group only the first valid one shows
     bool hidden = false, blue = true;
 };
 
+// Hyperspace <variable> / <metaVariable>: a number the mod's events set and its choices test.
+struct VarOp {
+    core::Str name;
+    core::Str from;  // op "mul": the variable to multiply by
+    char op = 's';   // s = set, a = add, m = multiply by `from`, r = set to a value in [val, max]
+    int val = 0, max = 0;
+};
+
 struct EventDef {
+    std::vector<VarOp> vars;
     core::Str name;
     TextRef text;
     bool unique = false;
@@ -124,6 +135,8 @@ struct SectorDesc {
 class EventDb {
 public:
     bool load(const core::Pak& pak);
+    bool isVariable(const char* name) const { return varNames_.count(core::Str::find(name)) != 0; }
+    const std::vector<VarOp>& variableDefaults() const { return varDefaults_; }
     // Parse one document (tests / mods). Call link() after the last one.
     void addDocument(const core::XmlNode* root);
     void link();
@@ -148,6 +161,9 @@ private:
     void linkRef(EventRef& r) const;
 
     std::vector<EventDef> pool_;
+    std::vector<VarOp> varDefaults_;
+    std::unordered_set<const char*, core::PtrHash> varNames_;
+    VarOp parseVar(const core::XmlNode* n);
     std::unordered_map<const char*, int, core::PtrHash> byName_;                    // event name -> pool
     std::unordered_map<const char*, std::vector<EventRef>, core::PtrHash> lists_;   // eventList name -> entries
     std::unordered_map<const char*, std::vector<TextRef>, core::PtrHash> textLists_;

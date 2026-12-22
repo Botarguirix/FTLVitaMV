@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdint.h>
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -100,6 +101,9 @@ public:
     // Resources (missiles / drone parts live on the ship).
     int scrap = 0, fuel = 0, sector = 1;
     std::vector<std::string> cargo;  // weapons / drones that didn't fit
+    void applyVar(const data::VarOp& v);
+    void resetVars();
+    std::map<std::string, int> vars_;  // mod variables (Hyperspace), saved with the run
     static constexpr int kCargoMax = 4;
     bool cargoFull() const { return int(cargo.size()) >= kCargoMax; }
 

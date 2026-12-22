@@ -51,6 +51,22 @@ EventRef EventDb::parseRef(const core::XmlNode* n) {
     return r;
 }
 
+VarOp EventDb::parseVar(const core::XmlNode* n) {
+    VarOp v;
+    v.name = str(n->attr("name"));
+    const char* op = n->attr("op", "set");
+    v.op = !strcmp(op, "add") ? 'a' : !strcmp(op, "mul") ? 'm' : 's';
+    v.val = n->attrInt("val");
+    v.from = str(n->attr("var"));
+    if (n->attr("min")) {
+        v.op = 'r';
+        v.val = n->attrInt("min");
+        v.max = n->attrInt("max");
+    }
+    if (!v.name.empty()) varNames_.insert(v.name.c_str());
+    return v;
+}
+
 int EventDb::parseEvent(const core::XmlNode* n) {
     EventDef e;
     e.name = str(n->attr("name"));
@@ -74,6 +90,8 @@ int EventDb::parseEvent(const core::XmlNode* n) {
             ch.req = str(c->attr("req"));
             ch.lvl = c->attrInt("lvl");
             ch.maxLvl = c->attrInt("max_lvl");
+            ch.hasLvl = c->attr("lvl") != nullptr;
+            ch.hasMaxLvl = c->attr("max_lvl") != nullptr;
             ch.maxGroup = c->attr("max_group") ? c->attrInt("max_group") : -1;
             ch.hidden = c->attrBool("hidden");  // (one event spells it "hiiden"; the game ignores that too)
             const char* blue = c->attr("blue");
@@ -142,7 +160,8 @@ int EventDb::parseEvent(const core::XmlNode* n) {
             if (s.system == "engine") s.system = "engines";  // one event's spelling
             s.amount = c->attrInt("amount");
             e.status.push_back(s);
-        } else if (is(c, "quest")) e.quest = str(c->attr("event"));
+        } else if (is(c, "variable") || is(c, "metaVariable")) e.vars.push_back(parseVar(c));
+        else if (is(c, "quest")) e.quest = str(c->attr("event"));
         else if (is(c, "unlockShip")) e.unlockShip = str(c->attr("id"));
         else if (is(c, "upgrade")) {
             e.upgradeSystem = str(c->attr("system"));
@@ -279,6 +298,25 @@ bool EventDb::load(const core::Pak& pak) {
     for (const char* f : kFiles) {
         core::XmlDoc doc;
         if (!doc.load(pak, f)) continue;
+        addDocument(doc.ftl());
+        ++files;
+    }
+    // A Hyperspace mod keeps most of its events in files of its own, listed in hyperspace.xml.
+    std::vector<std::string> extra;
+    {
+        core::XmlDoc hs;
+        const core::XmlNode* ev = hs.load(pak, "data/hyperspace.xml") ? hs.ftl()->first("events") : nullptr;
+        for (const core::XmlNode* n = ev ? ev->first() : nullptr; n; n = n->next) {
+            if (is(n, "eventFile") && n->text) extra.push_back(std::string("data/events_") + n->text + ".xml");
+            else if (is(n, "variable") || is(n, "metaVariable")) varDefaults_.push_back(parseVar(n));
+        }
+    }
+    for (const std::string& f : extra) {
+        core::XmlDoc doc;
+        if (!doc.load(pak, f.c_str())) {
+            plat::log("events: missing %s", f.c_str());
+            continue;
+        }
         addDocument(doc.ftl());
         ++files;
     }

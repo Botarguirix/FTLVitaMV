@@ -80,6 +80,7 @@ void Run::start(const data::Blueprints& bps, const data::EventDb& ev, const data
                 uint64_t seed) {
     bps_ = &bps;
     ev_ = &ev;
+    resetVars();
     text_ = &text;
     player_ = player;
     seed_ = seed;
@@ -156,6 +157,8 @@ void Run::snapshot(Pending p) {
     for (const std::string& s : usedSectors_) w.key("used_sector").s(s);
     for (const std::string& s : usedUnique_) w.key("used_unique").s(s);
     for (const std::string& s : cargo) w.key("cargo").s(s);
+    for (const auto& kv : vars_)
+        if (kv.second) w.key("var").s(kv.first).i(kv.second);
     for (int q : pendingQuests_) w.key("pending_quest").i(q);
     tree_.save(w);
     if (devSkipped) w.key("dev_skipped");
@@ -214,6 +217,7 @@ bool Run::restore(const std::string& blob, const data::Blueprints& bps, const da
     usedSectors_.clear();
     usedUnique_.clear();
     cargo.clear();
+    vars_.clear();
     pendingQuests_.clear();
     pendingAugs_.clear();  // not saved: the checkpoint is from before the loot
     discarding_ = false;
@@ -263,6 +267,8 @@ bool Run::restore(const std::string& blob, const data::Blueprints& bps, const da
             usedSectors_.push_back(r.s(0));
         } else if (r.is("used_unique")) {
             usedUnique_.push_back(r.s(0));
+        } else if (r.is("var")) {
+            vars_[r.s(0)] = int(r.i(1));
         } else if (r.is("cargo")) {
             cargo.push_back(r.s(0));
         } else if (r.is("pending_quest")) {
@@ -1085,6 +1091,13 @@ bool Run::reqMet(const data::ChoiceDef& c) const {
     const char* r = c.req.c_str();
     int lvl = c.lvl > 0 ? c.lvl : 1;
     auto inRange = [&](int have) { return have >= lvl && (c.maxLvl <= 0 || have <= c.maxLvl); };
+    if (ev_->isVariable(r)) {  // mod variable: lvl / max_lvl bound its value, neither = at least 1
+        const auto it = vars_.find(c.req);
+        const int v = it == vars_.end() ? 0 : it->second;
+        if (!c.hasLvl && !c.hasMaxLvl) return v >= 1;
+        return (!c.hasLvl || v >= c.lvl) && (!c.hasMaxLvl || v <= c.maxLvl);
+    }
+    if (bps_->hiddenAugment(shipName, r)) return true;
     if (c.req == "reactor") return inRange(player_->reactorBase());
     data::SystemId sid = data::systemFromName(r);
     if (sid != data::SYS_NONE) {
@@ -1112,6 +1125,19 @@ bool Run::reqMet(const data::ChoiceDef& c) const {
         return false;
     }
     return owned(c.req);
+}
+
+void Run::applyVar(const data::VarOp& v) {
+    int& x = vars_[v.name.str()];
+    if (v.op == 'a') x += v.val;
+    else if (v.op == 'm') x *= vars_[v.from.str()];
+    else if (v.op == 'r') x = rng_.range(v.val, v.max >= v.val ? v.max : v.val);
+    else x = v.val;
+}
+
+void Run::resetVars() {
+    vars_.clear();
+    for (const data::VarOp& v : ev_->variableDefaults()) applyVar(v);
 }
 
 // The tutorial's pirate: two shield layers, a single laser that our one layer stops, little hull.
@@ -1408,6 +1434,7 @@ void Run::enterEvent(int idx) {
     }
     const data::EventDef& e = ev_->event(idx);
     evText_ = ev_->text(e.text, *text_, rng_);
+    for (const data::VarOp& v : e.vars) applyVar(v);
     if (!e.unlockShip.empty()) questUnlocks.push_back(atoi(e.unlockShip.c_str()));
     std::string summary;
     char buf[96];

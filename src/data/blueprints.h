@@ -137,6 +137,15 @@ public:
     float augValue(const char* name) const;
     // Player ship names in stable order (base game, then AE variants).
     const std::vector<std::string>& playerShips() const { return playerShips_; }
+    // Hyperspace <hiddenAug>: augments a ship has without showing them (choices require them).
+    void addHiddenAugment(const std::string& ship, const std::string& aug) { hidden_[ship].push_back(aug); }
+    bool hiddenAugment(const std::string& ship, const char* aug) const {
+        const auto it = hidden_.find(ship);
+        if (it != hidden_.end())
+            for (const std::string& a : it->second)
+                if (a == aug) return true;
+        return false;
+    }
     // Non-player ship blueprints (enemies, bosses), sorted.
     const std::vector<std::string>& enemyShips() const { return enemyShips_; }
     // Unit tests: register a synthetic blueprint (no PAK).
@@ -157,6 +166,7 @@ private:
     void parseWeapon(const core::XmlNode* n);
     void parseDrone(const core::XmlNode* n);
     std::vector<std::string> playerShips_;
+    std::unordered_map<std::string, std::vector<std::string>> hidden_;
     std::vector<std::string> enemyShips_;
 };
 

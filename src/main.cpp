@@ -5271,6 +5271,12 @@ int main(int, char**) {
                     game::Profile::addModFamily(n, layouts);
                     added += game::Profile::familyCount() - before;
                 }
+            if (const core::XmlNode* ships = hs.ftl()->first("ships"))
+                for (const core::XmlNode* s = ships->first("customShip"); s; s = s->nextNamed("customShip")) {
+                    const char* n = s->attr("name");
+                    for (const core::XmlNode* a = s->first("hiddenAug"); n && a; a = a->nextNamed("hiddenAug"))
+                        if (a->text) bps.addHiddenAugment(n, a->text);
+                }
             plat::log("mods: hyperspace.xml, %d hangar ships added", added);
         }
     }
