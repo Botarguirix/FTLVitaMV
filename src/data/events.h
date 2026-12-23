@@ -84,6 +84,8 @@ struct TimerDef {
     core::Str name, event;
     int minTime = 0, maxTime = 0, jumps = 0, loops = 0;
     bool thisFight = false, clearOnJump = false;
+    bool visible = false;  // has a <triggeredEventBox>: the player sees the countdown
+    TextRef label;         // its <tooltip>
 };
 
 struct EventDef {

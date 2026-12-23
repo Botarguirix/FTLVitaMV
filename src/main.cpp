@@ -3949,6 +3949,22 @@ struct ShipViewer {
                             rgba(200, 200, 210));
             }
         }
+        if (runMode && !menuOpen && small &&
+            (run.phase() == game::Run::Phase::Map || run.phase() == game::Run::Phase::Combat)) {
+            game::Run::TimerView tv[3];
+            for (int i = 0, n = run.timerViews(tv, 3); i < n; ++i) {
+                char line[96];
+                const int s = int(tv[i].left + 0.999f);
+                if (tv[i].jumps) snprintf(line, sizeof line, "%d JUMPS  %s", tv[i].jumps, tv[i].label);
+                else snprintf(line, sizeof line, "%d:%02d  %s", s / 60, s % 60, tv[i].label);
+                const int w = small->measure(line), y = 94 + i * 15;
+                batch.rect(plat::kScreenW / 2 - w / 2 - 6, y + 1, w + 12, 14, rgba(0, 0, 0, 200));
+                batch.flush();
+                const bool urgent = !tv[i].jumps && s <= 10;
+                small->draw(float(plat::kScreenW / 2 - w / 2), float(y), line,
+                            urgent ? rgba(255, 90, 70) : rgba(255, 255, 255));
+            }
+        }
         if (toastT > 0 && toast[0] && small) {
             int w = small->measure(toast);
             int a = toastT > 0.5f ? 255 : int(toastT * 510);

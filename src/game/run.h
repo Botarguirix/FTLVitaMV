@@ -114,6 +114,8 @@ public:
         int jumps = 0, loops = 0;  // jumps still to make; repeats left
         int minTime = 0, maxTime = 0, everyJumps = 0;
         bool thisFight = false, clearOnJump = false, due = false;
+        bool visible = false;
+        std::string label;
     };
     std::vector<Timer> timers_;
     uint8_t recall_ = 0;
@@ -219,6 +221,13 @@ public:
     bool tickCombat(float dt, Battle& battle, Ship& enemy);
     // Mod timers (<triggeredEvent>) and <recallBoarders>: once per unpaused frame; enemy may be null.
     void tickEvents(float dt, Ship* enemy);
+    // The countdowns to show on screen: seconds left, or jumps when jumps > 0.
+    struct TimerView {
+        const char* label;
+        float left;
+        int jumps;
+    };
+    int timerViews(TimerView* out, int max) const;
     bool fleeNextSector();  // exit beacon, mid-combat, FTL charged: pick the next sector
     bool fleeTo(int b);  // jump away mid-combat (FTL charged)
     // All own crew died outside a fight (intruders, events, fire, suffocation): game over.

@@ -163,7 +163,7 @@ void Run::snapshot(Pending p) {
     for (const std::string& q : queue_) w.key("queued").s(q);
     for (const Timer& t : timers_)
         w.key("timer").s(t.name).s(t.event).f(t.left).i(t.jumps).i(t.loops).i(t.minTime).i(t.maxTime).i(t.everyJumps).i(
-            int(t.thisFight) | int(t.clearOnJump) << 1 | int(t.due) << 2);
+            int(t.thisFight) | int(t.clearOnJump) << 1 | int(t.due) << 2 | int(t.visible) << 3).s(t.label);
     for (int q : pendingQuests_) w.key("pending_quest").i(q);
     tree_.save(w);
     if (devSkipped) w.key("dev_skipped");
@@ -290,6 +290,8 @@ bool Run::restore(const std::string& blob, const data::Blueprints& bps, const da
             t.thisFight = bits & 1;
             t.clearOnJump = bits & 2;
             t.due = bits & 4;
+            t.visible = bits & 8;
+            t.label = r.s(9);
             timers_.push_back(t);
         } else if (r.is("queued")) {
             queue_.push_back(r.s(0));
@@ -1538,6 +1540,12 @@ void Run::enterEvent(int idx) {
         t.loops = d.loops;
         t.thisFight = d.thisFight;
         t.clearOnJump = d.clearOnJump;
+        t.visible = d.visible;
+        t.label = d.label.id.empty() ? d.label.literal.str() : std::string(text_->get(d.label.id.c_str()));
+        // One short line: the first sentence.
+        const size_t cut = t.label.find_first_of(".!\n");
+        if (cut != std::string::npos) t.label.resize(cut + (t.label[cut] != '\n'));
+        if (t.label.size() > 56) t.label.replace(53, std::string::npos, "...");
         bool dup = false;  // a named timer restarts instead of piling up
         for (Timer& o : timers_)
             if (!t.name.empty() && o.name == t.name) o = t, dup = true;
@@ -2100,6 +2108,13 @@ void Run::shipDestroyed() {
     discarding_ = false;
     won_ = false;
     evText_ = uiText("gameover_blowup", "Your ship was destroyed.");
+}
+
+int Run::timerViews(TimerView* out, int max) const {
+    int n = 0;
+    for (const Timer& t : timers_)
+        if (t.visible && !t.due && n < max) out[n++] = {t.label.c_str(), t.left, t.everyJumps ? t.jumps : 0};
+    return n;
 }
 
 void Run::tickEvents(float dt, Ship* enemy) {

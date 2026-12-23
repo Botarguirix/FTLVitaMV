@@ -182,6 +182,10 @@ int EventDb::parseEvent(const core::XmlNode* n) {
             t.loops = c->attrInt("loops");
             t.thisFight = c->attrBool("thisFight");
             t.clearOnJump = c->attrBool("clearOnJump");
+            if (const core::XmlNode* box = c->first("triggeredEventBox")) {
+                t.visible = true;
+                t.label = parseText(box->first("tooltip"));
+            }
             // Ones that wait for hull damage or deaths are not supported: better never than at once.
             if (!t.event.empty() && (t.maxTime > 0 || t.jumps > 0)) e.timers.push_back(t);
         } else if (is(c, "clearTriggeredEvent")) {
