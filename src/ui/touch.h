@@ -18,5 +18,11 @@ void add(int x, int y, int w, int h, const T* sel, int idx, uint32_t button = pl
 }
 // Before updating: a tap on a zone of the last frame selects and presses (and is used up: true).
 bool apply(plat::InputState& in);
+// Before apply(), once per frame, on every screen. Turns into button presses: a swipe on the rear
+// panel (D-pad, one step per kRearStep), a two-finger rear tap (START), a swipe in from the left
+// edge of the screen (Circle) and the right stick (D-pad, with repeat). One finger resting or
+// tapping on the rear does nothing.
+void gestures(plat::InputState& in);
+constexpr int kRearStep = 56;
 
 }  // namespace ui::touch

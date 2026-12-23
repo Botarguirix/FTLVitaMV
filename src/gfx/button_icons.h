@@ -19,6 +19,12 @@ public:
 
     // Text with {TOKEN} icons. (x,y) = top-left of line; icons centered on font line.
     int drawRich(const Font& f, float x, float y, const char* s, uint32_t abgr) const;
+    // drawRich at 80 %, for button-hint lines.
+    void drawHint(const Font& f, float x, float y, const char* s, uint32_t abgr) const {
+        setZoom(x, y + height() * 0.5f, 0.8f);
+        drawRich(f, x, y, s, abgr);
+        setZoom(0, 0, 1);
+    }
     int measureRich(const Font& f, const char* s) const;
 
 private:

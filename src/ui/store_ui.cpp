@@ -737,7 +737,7 @@ void RunUi::drawStore(const game::Run& run, gfx::QuadBatch& qb, const game::Ship
         }
     }
     // Key hints + toast.
-    icons->drawRich(sm, float(kInfoX), float(kHintY + 1), sell ? "{L}{R} Tab  {X} Sell  {O} Close" : "{L}{R} Tab  {X} Buy  {O} Close",
+    icons->drawHint(sm, float(kInfoX), float(kHintY + 1), sell ? "{L}{R} Tab  {X} Sell  {O} Close" : "{L}{R} Tab  {X} Buy  {O} Close",
                     rgba(200, 205, 215));
     if (!run.toast.empty())
         sm.drawWrapped(float(kInfoX), float(kHintY + 14), kInfoW, run.toast.c_str(), rgba(255, 220, 120), 0, 1);

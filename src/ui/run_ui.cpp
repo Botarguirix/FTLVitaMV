@@ -983,7 +983,7 @@ void RunUi::drawMap(const game::Run& run, gfx::QuadBatch& qb, const game::Ship& 
     qb.rect(0, plat::kScreenH - 16, plat::kScreenW, 16, rgba(0, 0, 0, 230));
     if (!run.toast.empty()) qb.rect(kViewX, kViewY + kViewH - 13, small->measure(run.toast.c_str()) + 8, 13, rgba(0, 0, 0, 200));
     qb.flush();
-    icons->drawRich(*small, 6, plat::kScreenH - 17, hint, rgba(225, 225, 230));
+    icons->drawHint(*small, 6, plat::kScreenH - 17, hint, rgba(225, 225, 230));
     if (!run.toast.empty()) small->draw(float(kViewX + 4), float(kViewY + kViewH - 13), run.toast.c_str(), rgba(255, 220, 120));
 }
 
@@ -1180,7 +1180,7 @@ void RunUi::drawEvent(const game::Run& run, gfx::QuadBatch& qb) const {
         outcomeBox(qb, x + w / 2, cyTop, summ, false);
         cyTop += boxH + 10;
     }
-    icons->drawRich(*small, float(x + 4), float(y + h + 4), "{UPDOWN} Choose  {X} Confirm", rgba(190, 195, 210));
+    icons->drawHint(*small, float(x + 4), float(y + h + 4), "{UPDOWN} Choose  {X} Confirm", rgba(190, 195, 210));
     int cy = cyTop;
     for (int i = 0; i < int(cs.size()) && i < 8; ++i) {
         const game::Run::ChoiceView& c = cs[size_t(i)];

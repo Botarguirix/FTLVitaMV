@@ -918,7 +918,7 @@ void Hangar::drawGrid() const {
     q.rect(0, plat::kScreenH - 14, plat::kScreenW, 14, rgba(0, 0, 0, 220));
     q.flush();
     if (skin.icons)
-        skin.icons->drawRich(*skin.small, 4.0f, float(plat::kScreenH - 16), "{DPAD} Ship  {L}{R} Type A/B/C  {X} Choose  {O} Close",
+        skin.icons->drawHint(*skin.small, 4.0f, float(plat::kScreenH - 16), "{DPAD} Ship  {L}{R} Type A/B/C  {X} Choose  {O} Close",
                              rgba(220, 225, 230));
 }
 
@@ -996,7 +996,7 @@ void Hangar::draw() {
         const char* h = "{DPAD} Move  {X} Select  {L}{R} Ship  {TRI} List  {SQ} Rooms  {START} Start  {O} Back";
         if (skin.icons->measureRich(*skin.small, h) > plat::kScreenW - 8)
             h = "{DPAD}{X} Select  {L}{R} Ship  {TRI} List  {SQ} Rooms  {START} Start  {O} Back";
-        skin.icons->drawRich(*skin.small, 4.0f, float(plat::kScreenH - 16), h, rgba(220, 225, 230));
+        skin.icons->drawHint(*skin.small, 4.0f, float(plat::kScreenH - 16), h, rgba(220, 225, 230));
     }
     if (grid_) drawGrid();
     else if (renameTarget_ != -2 && !osk_) drawKeyboard();

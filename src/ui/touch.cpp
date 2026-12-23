@@ -12,7 +12,62 @@ struct Zone {
 constexpr int kMax = 64;
 Zone g_zones[kMax];
 int g_count = 0;
+
+struct Gesture {
+    bool rear = false, moved = false, two = false;
+    int x = 0, y = 0, frames = 0;
+    bool edge = false;
+    int stickDir = 0, stickFrames = 0;
+} g;
+
+void press(plat::InputState& in, uint32_t b) {
+    in.pressed |= b;
+    in.held |= b;
+}
 }  // namespace
+
+void gestures(plat::InputState& in) {
+    using namespace plat;
+    if (in.rearFingers) {
+        if (!g.rear) {
+            g.rear = true;
+            g.moved = g.two = false;
+            g.frames = 0;
+            g.x = in.bx;
+            g.y = in.by;
+        }
+        ++g.frames;
+        if (in.rearFingers >= 2) g.two = true;
+        const int dx = in.bx - g.x, dy = in.by - g.y;
+        const int ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+        if (!g.two && (ax >= kRearStep || ay >= kRearStep)) {
+            press(in, ax > ay ? (dx > 0 ? BTN_RIGHT : BTN_LEFT) : (dy > 0 ? BTN_DOWN : BTN_UP));
+            g.x = in.bx;
+            g.y = in.by;
+            g.moved = true;
+        }
+    } else if (g.rear) {
+        g.rear = false;
+        if (g.two && !g.moved && g.frames < 20) press(in, BTN_START);
+    }
+    // Left-edge swipe: the press is held back so it does not also click what is under it.
+    if (in.touchPressed && in.tx < 14) {
+        g.edge = true;
+        in.touchPressed = false;
+    }
+    if (g.edge && !in.touchHeld) g.edge = false;
+    if (g.edge && in.tx > 80) {
+        g.edge = false;
+        press(in, BTN_CIRCLE);
+    }
+    const int ax = in.rx < 0 ? -in.rx : in.rx, ay = in.ry < 0 ? -in.ry : in.ry;
+    const int dir = (ax < 64 && ay < 64) ? 0 : ax > ay ? (in.rx > 0 ? BTN_RIGHT : BTN_LEFT) : (in.ry > 0 ? BTN_DOWN : BTN_UP);
+    if (dir != g.stickDir) g.stickDir = dir, g.stickFrames = 0;
+    if (dir) {
+        if (g.stickFrames == 0 || (g.stickFrames >= 24 && g.stickFrames % 8 == 0)) press(in, uint32_t(dir));
+        ++g.stickFrames;
+    }
+}
 
 void clear() { g_count = 0; }
 

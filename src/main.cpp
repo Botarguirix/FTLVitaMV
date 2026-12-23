@@ -3255,7 +3255,7 @@ struct ShipViewer {
                 ly += 11;
             }
         }
-        icons->drawRich(*small, 70, 240, "{UPDOWN} Choose  {X} Open/change  {LEFTRIGHT} Change  {O} Back  {START} Close", dim);
+        icons->drawHint(*small, 70, 240, "{UPDOWN} Choose  {X} Open/change  {LEFTRIGHT} Change  {O} Back  {START} Close", dim);
     }
 
     // Pause menu like the original's: a column of buttons on the left; difficulty, AE content and the
@@ -3417,7 +3417,7 @@ struct ShipViewer {
             sk.slider(ax + 110, ry + 3, 120, v, 10, on);
         }
         if (sel >= 0 && sel < n && items[sel].note[0]) small->draw(16, 236, items[sel].note, rgba(200, 205, 215));
-        icons->drawRich(*small, 16, 248, "{UPDOWN} Choose  {LEFTRIGHT} Change  {X} Select  {O} Close", rgba(190, 195, 205));
+        icons->drawHint(*small, 16, 248, "{UPDOWN} Choose  {LEFTRIGHT} Change  {X} Select  {O} Close", rgba(190, 195, 205));
     }
 
     void drawControls() {
@@ -3465,7 +3465,7 @@ struct ShipViewer {
         }
         batch.rect(0, 256, plat::kScreenW, 16, rgba(0, 0, 0, 220));
         batch.flush();
-        icons->drawRich(*small, 160, 256, "{UPDOWN} Scroll   {O} Back", dim);
+        icons->drawHint(*small, 160, 256, "{UPDOWN} Scroll   {O} Back", dim);
         ui::touch::add(0, 0, plat::kScreenW, plat::kScreenH, nullptr, 0, plat::BTN_CIRCLE);  // tap: back
     }
 
@@ -4820,7 +4820,7 @@ struct ShipViewer {
             batch.clear();
             batch.rect(0, plat::kScreenH - 16, icons->measureRich(*small, h) + 8, 16, rgba(0, 0, 0, 170));
             batch.flush();
-            icons->drawRich(*small, 4, plat::kScreenH - 17, h, rgba(225, 225, 230));
+            icons->drawHint(*small, 4, plat::kScreenH - 17, h, rgba(225, 225, 230));
         }
         batch.clear();
         if (menuOpen) drawMenu();
@@ -4843,7 +4843,7 @@ struct ShipViewer {
             batch.clear();
             batch.rect(0, plat::kScreenH - 16, icons->measureRich(*small, h) + 8, 16, rgba(0, 0, 0, 170));
             batch.flush();
-            icons->drawRich(*small, 4, plat::kScreenH - 17, h, rgba(225, 225, 230));
+            icons->drawHint(*small, 4, plat::kScreenH - 17, h, rgba(225, 225, 230));
         }
         plat::endFrame();
     }
@@ -4973,15 +4973,16 @@ struct ShipViewer {
             hintText(hint, sizeof hint);
             char* nl = strchr(hint, '\n');
             const int lines = nl ? 2 : 1;
-            batch.rect(0, plat::kScreenH - 16 * lines, plat::kScreenW, 16 * lines, rgba(0, 0, 0, 200));
+            constexpr float kZoom = 0.75f;
+            constexpr int kRow = 11;
+            const int top = plat::kScreenH - kRow * lines;
+            batch.rect(0, top, plat::kScreenW, kRow * lines, rgba(0, 0, 0, 165));
             batch.flush();
-            if (nl) {
-                *nl = 0;
-                icons->drawRich(*small, 4, plat::kScreenH - 33, hint, rgba(225, 225, 230));
-                icons->drawRich(*small, 4, plat::kScreenH - 17, nl + 1, rgba(225, 225, 230));
-            } else {
-                icons->drawRich(*small, 4, plat::kScreenH - 17, hint, rgba(225, 225, 230));
-            }
+            if (nl) *nl = 0;
+            gfx::setZoom(4, float(top), kZoom);
+            icons->drawRich(*small, 4, float(top - 2), hint, rgba(225, 225, 230));
+            if (nl) icons->drawRich(*small, 4, float(top - 2) + kRow / kZoom, nl + 1, rgba(225, 225, 230));
+            gfx::setZoom(0, 0, 1);
         }
         if (font && font->valid()) {
             if (paused) {
@@ -5605,6 +5606,7 @@ int main(int, char**) {
             fv.draw();
         } else {
             if (!sv.modTouch) in.touchPressed = in.touchHeld = in.touchReleased = false;  // MODS > Touch: Off
+            if (sv.modTouch) ui::touch::gestures(in);  // rear panel, edge swipe, right stick
             ui::touch::apply(in);  // a tap on last frame's menu / dialog rows
             sv.in = in;
             sv.fps = fps;

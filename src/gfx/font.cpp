@@ -128,7 +128,10 @@ int Font::draw(float x, float y, const char* s, uint32_t abgr) const {
     int n = 0, page = -1;
     const float x0 = x;
     auto flush = [&]() {
-        if (n && page >= 0 && page < pageCount_ && pages_[page].valid()) plat::drawSprites(pages_[page].handle, buf, n, false);
+        if (n && page >= 0 && page < pageCount_ && pages_[page].valid()) {
+            applyZoom(buf, n);
+            plat::drawSprites(pages_[page].handle, buf, n, g_zoom.k != 1);
+        }
         n = 0;
     };
     while (*s) {

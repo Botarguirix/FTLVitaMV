@@ -185,6 +185,7 @@ bool init() {
     sceAppUtilInit(&ip, &bp);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
     sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_BACK, SCE_TOUCH_SAMPLING_STATE_START);
 
     vglInitExtended(0, kDisplayW, kDisplayH, 8 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
     vglWaitVblankStart(GL_TRUE);
@@ -252,6 +253,12 @@ void pollInput(InputState& in) {
     g_prevHeld = b;
     in.ax = axis(pad.lx);
     in.ay = axis(pad.ly);
+    in.rx = axis(pad.rx);
+    in.ry = axis(pad.ry);
+    SceTouchData rear{};
+    if (sceTouchPeek(SCE_TOUCH_PORT_BACK, &rear, 1) <= 0) rear.reportNum = 0;
+    in.rearFingers = uint8_t(rear.reportNum);
+    if (rear.reportNum) in.bx = int16_t(rear.report[0].x / 4), in.by = int16_t(rear.report[0].y / 4);
     // Front panel: 1920x1088 units over the 960x544 screen, 4 units per logical pixel. Test runs:
     // FTLPSP_TOUCH="frame:x:y,..." taps (pressed that frame, released the next).
     SceTouchData td{};

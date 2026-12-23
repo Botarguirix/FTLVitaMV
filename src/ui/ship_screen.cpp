@@ -437,9 +437,9 @@ void RunUi::drawShipHints(const char* hint, const std::string& toast) const {
             a = a.substr(0, best);
         }
     }
-    icons->drawRich(*small, float(kRX + 2), float(kHintY), a.c_str(), rgba(200, 205, 215));
+    icons->drawHint(*small, float(kRX + 2), float(kHintY), a.c_str(), rgba(200, 205, 215));
     // Line pitch: icon row height + a gap, so the icons of the two lines don't touch.
-    if (!b.empty()) icons->drawRich(*small, float(kRX + 2), float(kHintY + icons->height() + 3), b.c_str(), rgba(200, 205, 215));
+    if (!b.empty()) icons->drawHint(*small, float(kRX + 2), float(kHintY + icons->height() + 3), b.c_str(), rgba(200, 205, 215));
 }
 
 void RunUi::drawShipCard(const ItemCard& c, int x, int y, int w, int h) const {

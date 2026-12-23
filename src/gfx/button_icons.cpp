@@ -172,7 +172,8 @@ int ButtonIcons::draw(const char* token, int len, float x, float y) const {
     if (!i || !tex_) return 0;
     plat::Sprite s{x, y, float(i->w), float(i->h), float(i->x), float(i->y), float(i->x + i->w), float(i->y + i->h),
                    0xFFFFFFFF};
-    plat::drawSprites(tex_, &s, 1, false);
+    applyZoom(&s, 1);
+    plat::drawSprites(tex_, &s, 1, g_zoom.k != 1);
     return i->w;
 }
 

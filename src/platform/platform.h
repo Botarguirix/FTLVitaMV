@@ -19,6 +19,10 @@ struct InputState {
     // Front touch screen (PS Vita), in logical screen pixels. Other platforms leave it untouched.
     bool touchHeld = false, touchPressed = false, touchReleased = false;
     int16_t tx = 0, ty = 0;
+    // PS Vita rear panel (fingers on it and the first one's position) and right stick, -127..127.
+    uint8_t rearFingers = 0;
+    int16_t bx = 0, by = 0;
+    int8_t rx = 0, ry = 0;
 };
 
 // All colors are 0xAABBGGRR (PSP native order) and PREMULTIPLIED alpha

@@ -17,6 +17,22 @@ struct Glyph {
 };
 static_assert(sizeof(Glyph) == 16, "glyph layout");
 
+// Shrinks what Font and ButtonIcons draw towards (x, y); k = 1 turns it off.
+struct Zoom {
+    float x = 0, y = 0, k = 1;
+};
+inline Zoom g_zoom;
+inline void setZoom(float x, float y, float k) { g_zoom = Zoom{x, y, k}; }
+inline void applyZoom(plat::Sprite* s, int n) {
+    if (g_zoom.k == 1) return;
+    for (int i = 0; i < n; ++i) {
+        s[i].x = g_zoom.x + (s[i].x - g_zoom.x) * g_zoom.k;
+        s[i].y = g_zoom.y + (s[i].y - g_zoom.y) * g_zoom.k;
+        s[i].w *= g_zoom.k;
+        s[i].h *= g_zoom.k;
+    }
+}
+
 class Font {
 public:
     ~Font() { unload(); }
