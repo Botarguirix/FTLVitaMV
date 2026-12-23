@@ -145,7 +145,7 @@ elseif(VITASDK)
       FILE ${LA}/startup.png sce_sys/livearea/contents/startup.png
       FILE ${LA}/template.xml sce_sys/livearea/contents/template.xml)
   endif()
-  vita_create_vpk(FTLVitaMV.vpk FTLM00001 eboot.bin VERSION 00.01 NAME "FTL Vita MV"
+  vita_create_vpk(FTLVitaMV.vpk FTMV00001 eboot.bin VERSION 00.01 NAME "FTL Vita MV"
     ${VITA_ART}
     ${VITA_FONT_FILES}
     FILE ${CMAKE_SOURCE_DIR}/res/fuentes/licencias fuentes/licencias)

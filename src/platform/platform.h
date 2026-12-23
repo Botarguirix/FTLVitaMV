@@ -110,7 +110,7 @@ bool makeDir(const char* path);  // true if it exists afterwards
 // One operation at a time. It runs across frames (endFrame drives it) while the game keeps
 // drawing; during a list dialog pollInput reports no buttons. Desktop list dialogs pick by
 // themselves: FTLPSP_PICKSLOT=<slot>, else the newest save (load) / the first free slot (save).
-constexpr const char* kSaveGame = "FTLM00001";
+constexpr const char* kSaveGame = "FTMV00001";
 enum class SaveOp : uint8_t { Read, Write, Delete, ListLoad, ListSave };
 enum class SaveStatus : uint8_t { Idle, Busy, Done, NoData, Cancelled, Failed };
 constexpr uint32_t kSaveMaxBytes = 128 * 1024;
