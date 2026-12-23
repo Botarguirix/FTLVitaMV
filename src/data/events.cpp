@@ -74,6 +74,8 @@ int EventDb::parseEvent(const core::XmlNode* n) {
     // Reserve the slot first: nested events push to the pool while we parse.
     int idx = int(pool_.size());
     pool_.push_back(EventDef{});
+    // Named events nested in others can be loaded by name too (top-level ones take precedence).
+    if (!e.name.empty() && n->first()) byName_.emplace(e.name.c_str(), idx);
     for (const core::XmlNode* c = n->first(); c; c = c->next) {
         if (is(c, "text")) e.text = parseText(c);
         else if (is(c, "img")) {
@@ -161,6 +163,32 @@ int EventDb::parseEvent(const core::XmlNode* n) {
             s.amount = c->attrInt("amount");
             e.status.push_back(s);
         } else if (is(c, "variable") || is(c, "metaVariable")) e.vars.push_back(parseVar(c));
+        else if (is(c, "loadEvent")) {
+            if (c->text && *c->text) {
+                LoadOption o;
+                o.ref.kind = EventRef::Named;
+                o.ref.name = str(c->text);
+                e.loads.push_back(o);
+                e.loadFirst = true;
+            }
+        } else if (is(c, "loadEventList")) {
+            e.loadFirst = c->attrBool("first");
+            for (const core::XmlNode* x = c->first("event"); x; x = x->nextNamed("event")) {
+                LoadOption o;
+                if (!x->attr("load") && !x->first() && x->attr("name")) {
+                    o.ref.kind = EventRef::Named;
+                    o.ref.name = str(x->attr("name"));
+                } else {
+                    o.ref = parseRef(x);
+                }
+                o.req = str(x->attr("req"));
+                o.lvl = x->attrInt("lvl");
+                o.maxLvl = x->attrInt("max_lvl");
+                o.hasLvl = x->attr("lvl") != nullptr;
+                o.hasMaxLvl = x->attr("max_lvl") != nullptr;
+                e.loads.push_back(o);
+            }
+        }
         else if (is(c, "quest")) e.quest = str(c->attr("event"));
         else if (is(c, "unlockShip")) e.unlockShip = str(c->attr("id"));
         else if (is(c, "upgrade")) {

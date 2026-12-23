@@ -544,7 +544,15 @@ void Run::genSector(const std::string& name) {
     beacons_[size_t(exit)].event = pick(nebulaSector ? "FINISH_BEACON_NEBULA" : "FINISH_BEACON");
     for (Beacon& b : beacons_) {
         if (b.event < 0) continue;
-        const data::EventDef& e = ev_->event(b.event);
+        int shown = b.event;
+        for (int depth = 0; depth < 8; ++depth) {  // a plain loadEvent: the flags are the target's
+            const data::EventDef& d = ev_->event(shown);
+            if (d.loads.size() != 1 || !d.loads[0].req.empty() || d.loads[0].ref.kind != data::EventRef::Named) break;
+            const data::EventRef r = ev_->find(d.loads[0].ref.name.c_str());
+            if (r.kind != data::EventRef::Event) break;
+            shown = r.index;
+        }
+        const data::EventDef& e = ev_->event(shown);
         b.store = e.store;
         b.distress = e.distress;  // marked within 1 jump like stores (FTL wiki "Beacons")
         b.nebula = e.environment == "nebula" || e.environment == "storm";  // an ion storm sits in a nebula
@@ -1426,7 +1434,34 @@ void Run::reward(const std::string& level0, const std::string& type, std::string
     summary += armNote;
 }
 
+// Follows loadEvent / loadEventList to the event that is really shown, applying the variables on the way.
+int Run::followLoads(int idx) {
+    for (int depth = 0; depth < 12 && idx >= 0; ++depth) {
+        const data::EventDef& e = ev_->event(idx);
+        if (e.loads.empty()) break;
+        std::vector<const data::LoadOption*> ok;
+        for (const data::LoadOption& o : e.loads) {
+            data::ChoiceDef c;
+            c.req = o.req;
+            c.lvl = o.lvl;
+            c.maxLvl = o.maxLvl;
+            c.hasLvl = o.hasLvl;
+            c.hasMaxLvl = o.hasMaxLvl;
+            if (reqMet(c)) ok.push_back(&o);
+            if (e.loadFirst && !ok.empty()) break;
+        }
+        if (ok.empty()) break;
+        const data::EventRef& r = ok[ok.size() == 1 ? 0 : rng_.below(uint32_t(ok.size()))]->ref;
+        const int next = ev_->resolve(r.kind == data::EventRef::Named ? ev_->find(r.name.c_str()) : r, rng_);
+        if (next < 0) break;
+        for (const data::VarOp& v : e.vars) applyVar(v);
+        idx = next;
+    }
+    return idx;
+}
+
 void Run::enterEvent(int idx) {
+    idx = followLoads(idx);
     phase_ = Phase::Event;
     ++dialogId;
     toast.clear();
@@ -1828,7 +1863,8 @@ void Run::choose(int i) {
     enterEvent(next);
     // A follow-up with nothing to read (e.g. "<event/>" = decline, or one that only sets a
     // status / pursuit / quest) has had its effects applied: close the dialog.
-    if (ne.text.empty() && ne.choices.empty() && !ne.hasShip && !ne.store && evSummary_.empty() && evText_.empty())
+    const data::EventDef& fin = evIdx_ >= 0 ? ev_->event(evIdx_) : ne;  // after any loadEvent
+    if (fin.text.empty() && fin.choices.empty() && !fin.hasShip && !fin.store && evSummary_.empty() && evText_.empty())
         endDialog();
 }
 

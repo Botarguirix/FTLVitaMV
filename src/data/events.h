@@ -66,8 +66,19 @@ struct VarOp {
     int val = 0, max = 0;
 };
 
+// One entry of a Hyperspace <loadEventList>: an event and the condition to take it.
+struct LoadOption {
+    EventRef ref;
+    core::Str req;
+    int lvl = 0, maxLvl = 0;
+    bool hasLvl = false, hasMaxLvl = false;
+};
+
 struct EventDef {
     std::vector<VarOp> vars;
+    // Hyperspace <loadEvent> / <loadEventList>: the story goes on at another event.
+    std::vector<LoadOption> loads;
+    bool loadFirst = false;  // the first entry whose condition holds, else a random one of those
     core::Str storeId;  // <store>ID</store>: a Hyperspace custom store
     core::Str name;
     TextRef text;

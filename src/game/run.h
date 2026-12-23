@@ -340,6 +340,7 @@ private:
     void removeItem(const std::string& name, std::string& summary);
     int rollItem(const data::ItemMod& m);
     bool reqMet(const data::ChoiceDef& c) const;
+    int followLoads(int idx);
     void previewChoice(const data::ChoiceDef& c, ChoiceView& v) const;
     void setupEncounter(const std::string& shipName, bool hostile);
     void setupTutorialFight();
