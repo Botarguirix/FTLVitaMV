@@ -145,6 +145,9 @@ elseif(VITASDK)
       FILE ${LA}/startup.png sce_sys/livearea/contents/startup.png
       FILE ${LA}/template.xml sce_sys/livearea/contents/template.xml)
   endif()
+  if(EXISTS "${CMAKE_SOURCE_DIR}/local/menu_bg.rgba")
+    list(APPEND VITA_ART FILE ${CMAKE_SOURCE_DIR}/local/menu_bg.rgba menu_bg.rgba)
+  endif()
   vita_create_vpk(FTLVitaMV.vpk FTMV00001 eboot.bin VERSION 00.01 NAME "FTL Vita MV"
     ${VITA_ART}
     ${VITA_FONT_FILES}

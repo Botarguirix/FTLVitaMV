@@ -4750,9 +4750,32 @@ struct ShipViewer {
             default: break;
         }
     }
+    // A background of the builder's own, packed into the VPK (480x272 then 960x544 raw RGBA). Mods such
+    // as Multiverse ship a "Hyperspace not installed" picture as the menu art.
+    const gfx::Texture* customMenuBg() {
+        static gfx::Texture tex;
+        static bool tried = false;
+        if (!tried) {
+            tried = true;
+            if (FILE* f = fopen("app0:menu_bg.rgba", "rb")) {
+                const size_t lo = 480 * 272 * 4, hi = 960 * 544 * 4;
+                uint8_t* base = static_cast<uint8_t*>(malloc(lo));  // textureFromRgba owns it
+                uint8_t* full = static_cast<uint8_t*>(malloc(hi));
+                if (base && full && fread(base, 1, lo, f) == lo && fread(full, 1, hi, f) == hi)
+                    gfx::textureFromRgba(tex, 480, 272, base, 960, 544, full);
+                else
+                    free(base);
+                free(full);
+                fclose(f);
+            }
+        }
+        return tex.valid() ? &tex : nullptr;
+    }
     void drawTitle() {
         plat::beginFrame(rgba(0, 0, 0));
-        if (const gfx::Texture* bg = cache.get("img/main_menus/main_base2.png")) {
+        const gfx::Texture* bg = customMenuBg();
+        if (!bg) bg = cache.get("img/main_menus/main_base2.png");
+        if (bg) {
             plat::Sprite sp{0, 0, float(plat::kScreenW), float(plat::kScreenH), 0, 0, float(bg->w), float(bg->h), 0xFFFFFFFF};
             plat::drawSprites(bg->handle, &sp, 1, false);
         }
