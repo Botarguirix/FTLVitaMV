@@ -2441,6 +2441,7 @@ struct ShipViewer {
             if (enemyOk) battle.tick(1.0f / 60.0f);
             syncHazard();
             battle.tickHazard(1.0f / 60.0f);
+            if (runMode) run.tickEvents(1.0f / 60.0f, enemyOk ? &enemy : nullptr);
             metaTick(1.0f / 60.0f);  // reads this frame's battle events
             collectFx();
             tickFx(1.0f / 60.0f);

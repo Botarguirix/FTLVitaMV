@@ -79,8 +79,18 @@ struct EventAlias {
     bool jumpClear = false;  // forgotten on the next jump
 };
 
+// <triggeredEvent>: an event that happens after some game seconds or some jumps.
+struct TimerDef {
+    core::Str name, event;
+    int minTime = 0, maxTime = 0, jumps = 0, loops = 0;
+    bool thisFight = false, clearOnJump = false;
+};
+
 struct EventDef {
     std::vector<VarOp> vars;
+    std::vector<TimerDef> timers;
+    std::vector<core::Str> clearTimers;  // <clearTriggeredEvent name=>
+    uint8_t recall = 0;                  // <recallBoarders>: 1 the player's crew, 2 the enemy's, 3 both
     // Hyperspace event commands.
     std::vector<std::pair<core::Str, core::Str>> transforms;  // <transformRace class=from>to
     std::vector<EventAlias> aliases;                          // <eventAlias name=from>to

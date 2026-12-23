@@ -171,6 +171,25 @@ int EventDb::parseEvent(const core::XmlNode* n) {
         } else if (is(c, "queueEvent")) {
             if (c->text && *c->text) e.queued.push_back(str(c->text));
         } else if (is(c, "instantEscape")) e.instantEscape = true;
+        else if (is(c, "triggeredEvent")) {
+            TimerDef t;
+            t.name = str(c->attr("name"));
+            t.event = str(c->attr("event"));
+            t.minTime = t.maxTime = c->attrInt("time", c->childInt("time", 0));
+            if (c->attr("minTime")) t.minTime = c->attrInt("minTime");
+            if (c->attr("maxTime")) t.maxTime = c->attrInt("maxTime");
+            t.jumps = c->attrInt("jumps", c->childInt("jumps", 0));
+            t.loops = c->attrInt("loops");
+            t.thisFight = c->attrBool("thisFight");
+            t.clearOnJump = c->attrBool("clearOnJump");
+            // Ones that wait for hull damage or deaths are not supported: better never than at once.
+            if (!t.event.empty() && (t.maxTime > 0 || t.jumps > 0)) e.timers.push_back(t);
+        } else if (is(c, "clearTriggeredEvent")) {
+            if (c->attr("name")) e.clearTimers.push_back(str(c->attr("name")));
+        } else if (is(c, "recallBoarders")) {
+            const char* s = c->attr("ship", "player");
+            e.recall = !strcmp(s, "both") ? 3 : !strcmp(s, "enemy") ? 2 : 1;
+        }
         else if (is(c, "loadEvent")) {
             if (c->text && *c->text) {
                 LoadOption o;

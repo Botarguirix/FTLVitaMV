@@ -108,6 +108,15 @@ public:
     std::map<std::string, std::pair<std::string, bool>> aliases_;  // event -> (replacement, until a jump)
     std::vector<std::string> queue_;                               // <queueEvent> names not yet shown
     bool instantEscape_ = false;                                   // applied when the event is fully set up
+    struct Timer {
+        std::string name, event;
+        float left = 0;           // seconds (when jumps is 0)
+        int jumps = 0, loops = 0;  // jumps still to make; repeats left
+        int minTime = 0, maxTime = 0, everyJumps = 0;
+        bool thisFight = false, clearOnJump = false, due = false;
+    };
+    std::vector<Timer> timers_;
+    uint8_t recall_ = 0;
     static constexpr int kCargoMax = 4;
     bool cargoFull() const { return int(cargo.size()) >= kCargoMax; }
 
@@ -208,6 +217,8 @@ public:
     static int applyStatus(Ship& ship, const data::EventStatus& st);
     // Called every frame during combat. Returns true if the combat ended (phase changed).
     bool tickCombat(float dt, Battle& battle, Ship& enemy);
+    // Mod timers (<triggeredEvent>) and <recallBoarders>: once per unpaused frame; enemy may be null.
+    void tickEvents(float dt, Ship* enemy);
     bool fleeNextSector();  // exit beacon, mid-combat, FTL charged: pick the next sector
     bool fleeTo(int b);  // jump away mid-combat (FTL charged)
     // All own crew died outside a fight (intruders, events, fire, suffocation): game over.

@@ -161,6 +161,9 @@ void Run::snapshot(Pending p) {
         if (kv.second) w.key("var").s(kv.first).i(kv.second);
     for (const auto& kv : aliases_) w.key("alias").s(kv.first).s(kv.second.first).i(kv.second.second);
     for (const std::string& q : queue_) w.key("queued").s(q);
+    for (const Timer& t : timers_)
+        w.key("timer").s(t.name).s(t.event).f(t.left).i(t.jumps).i(t.loops).i(t.minTime).i(t.maxTime).i(t.everyJumps).i(
+            int(t.thisFight) | int(t.clearOnJump) << 1 | int(t.due) << 2);
     for (int q : pendingQuests_) w.key("pending_quest").i(q);
     tree_.save(w);
     if (devSkipped) w.key("dev_skipped");
@@ -220,7 +223,7 @@ bool Run::restore(const std::string& blob, const data::Blueprints& bps, const da
     usedUnique_.clear();
     cargo.clear();
     vars_.clear();
-    aliases_.clear();
+    aliases_.clear(); timers_.clear(); recall_ = 0;
     queue_.clear();
     pendingQuests_.clear();
     pendingAugs_.clear();  // not saved: the checkpoint is from before the loot
@@ -273,6 +276,21 @@ bool Run::restore(const std::string& blob, const data::Blueprints& bps, const da
             usedUnique_.push_back(r.s(0));
         } else if (r.is("alias")) {
             aliases_[r.s(0)] = {r.s(1), r.i(2) != 0};
+        } else if (r.is("timer")) {
+            Timer t;
+            t.name = r.s(0);
+            t.event = r.s(1);
+            t.left = float(r.f(2));
+            t.jumps = int(r.i(3));
+            t.loops = int(r.i(4));
+            t.minTime = int(r.i(5));
+            t.maxTime = int(r.i(6));
+            t.everyJumps = int(r.i(7));
+            const int bits = int(r.i(8));
+            t.thisFight = bits & 1;
+            t.clearOnJump = bits & 2;
+            t.due = bits & 4;
+            timers_.push_back(t);
         } else if (r.is("queued")) {
             queue_.push_back(r.s(0));
         } else if (r.is("var")) {
@@ -985,6 +1003,12 @@ void Run::arrive() {
     ++jumps;
     for (auto a = aliases_.begin(); a != aliases_.end();) a = a->second.second ? aliases_.erase(a) : std::next(a);
     queue_.clear();
+    recall_ = 0;
+    for (size_t i = 0; i < timers_.size(); ++i) {
+        Timer& t = timers_[i];
+        if (t.clearOnJump || t.thisFight) timers_.erase(timers_.begin() + long(i--));
+        else if (t.everyJumps && !t.due && --t.jumps <= 0) t.due = true;
+    }
     ++dialogId;
     toast.clear();
     evSummary_.clear();
@@ -1161,7 +1185,7 @@ void Run::applyVar(const data::VarOp& v) {
 
 void Run::resetVars() {
     vars_.clear();
-    aliases_.clear();
+    aliases_.clear(); timers_.clear(); recall_ = 0;
     queue_.clear();
     for (const data::VarOp& v : ev_->variableDefaults()) applyVar(v);
 }
@@ -1500,6 +1524,26 @@ void Run::enterEvent(int idx) {
     for (const data::VarOp& v : e.vars) applyVar(v);
     for (const data::EventAlias& a : e.aliases) aliases_[a.from.str()] = {a.to.str(), a.jumpClear};
     for (const core::Str& q : e.queued) queue_.push_back(q.str());
+    for (const core::Str& n : e.clearTimers)
+        for (size_t i = timers_.size(); i-- > 0;)
+            if (timers_[i].name == n.c_str()) timers_.erase(timers_.begin() + long(i));
+    for (const data::TimerDef& d : e.timers) {
+        Timer t;
+        t.name = d.name.str();
+        t.event = d.event.str();
+        t.minTime = d.minTime;
+        t.maxTime = d.maxTime > d.minTime ? d.maxTime : d.minTime;
+        t.left = float(t.maxTime > t.minTime ? rng_.range(t.minTime, t.maxTime) : t.minTime);
+        t.jumps = t.everyJumps = d.jumps;
+        t.loops = d.loops;
+        t.thisFight = d.thisFight;
+        t.clearOnJump = d.clearOnJump;
+        bool dup = false;  // a named timer restarts instead of piling up
+        for (Timer& o : timers_)
+            if (!t.name.empty() && o.name == t.name) o = t, dup = true;
+        if (!dup && timers_.size() < 32) timers_.push_back(t);
+    }
+    recall_ |= e.recall;
     if (!e.unlockShip.empty()) questUnlocks.push_back(atoi(e.unlockShip.c_str()));
     std::string summary;
     char buf[96];
@@ -2056,6 +2100,58 @@ void Run::shipDestroyed() {
     discarding_ = false;
     won_ = false;
     evText_ = uiText("gameover_blowup", "Your ship was destroyed.");
+}
+
+void Run::tickEvents(float dt, Ship* enemy) {
+    if (!player_ || (phase_ != Phase::Map && phase_ != Phase::Combat)) return;
+    if (recall_) {
+        const uint8_t who = recall_;
+        recall_ = 0;
+        if (enemy) {
+            auto home = [&](Ship& from, Ship& to) {  // boarders of `to`'s side standing on `from`
+                for (int i = from.crewCount() - 1; i >= 0; --i) {
+                    const Crew& c = from.crew(i);
+                    if (!c.alive || !from.hostile(c) || c.traits.drone) continue;
+                    to.addCrew(from.removeCrew(i), to.teleporterRoom());
+                }
+            };
+            if (who & 1) home(*enemy, *player_);
+            if (who & 2) home(*player_, *enemy);
+        }
+    }
+    const bool inFight = encounter_ || bossFight_;
+    for (size_t i = 0; i < timers_.size(); ++i) {
+        Timer& t = timers_[i];
+        if (t.thisFight && !inFight) {
+            timers_.erase(timers_.begin() + long(i--));
+            continue;
+        }
+        if (!t.everyJumps) t.left -= dt;
+        if (!(t.everyJumps ? t.due : t.left <= 0)) continue;
+        const std::string event = t.event;
+        if (t.loops > 0) {
+            --t.loops;
+            t.due = false;
+            t.jumps = t.everyJumps;
+            t.left = float(t.maxTime > t.minTime ? rng_.range(t.minTime, t.maxTime) : t.minTime);
+        } else {
+            timers_.erase(timers_.begin() + long(i));
+        }
+        const int idx = ev_->resolve(ev_->find(event.c_str()), rng_);
+        if (idx < 0) return;
+        plat::log("run: timed event %s", event.c_str());
+        const data::EventDef& d = ev_->event(idx);
+        const bool silent = d.text.empty() && d.choices.empty() && d.loads.empty() && !d.hasShip;
+        const Phase before = phase_;
+        inCombatDialog_ = before == Phase::Combat;
+        enterEvent(idx);
+        if (silent) {  // only effects: no dialog
+            choices_.clear();
+            inCombatDialog_ = false;
+            phase_ = before;
+        }
+        return;  // one per frame; it may have changed the list
+    }
 }
 
 bool Run::tickCombat(float dt, Battle& battle, Ship& enemy) {
