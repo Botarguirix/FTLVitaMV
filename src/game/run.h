@@ -105,6 +105,9 @@ public:
     void applyVar(const data::VarOp& v);
     void resetVars();
     std::map<std::string, int> vars_;  // mod variables (Hyperspace), saved with the run
+    std::map<std::string, std::pair<std::string, bool>> aliases_;  // event -> (replacement, until a jump)
+    std::vector<std::string> queue_;                               // <queueEvent> names not yet shown
+    bool instantEscape_ = false;                                   // applied when the event is fully set up
     static constexpr int kCargoMax = 4;
     bool cargoFull() const { return int(cargo.size()) >= kCargoMax; }
 

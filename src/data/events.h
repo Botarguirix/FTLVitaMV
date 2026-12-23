@@ -74,8 +74,18 @@ struct LoadOption {
     bool hasLvl = false, hasMaxLvl = false;
 };
 
+struct EventAlias {
+    core::Str from, to;
+    bool jumpClear = false;  // forgotten on the next jump
+};
+
 struct EventDef {
     std::vector<VarOp> vars;
+    // Hyperspace event commands.
+    std::vector<std::pair<core::Str, core::Str>> transforms;  // <transformRace class=from>to
+    std::vector<EventAlias> aliases;                          // <eventAlias name=from>to
+    std::vector<core::Str> queued;                            // <queueEvent>: shown after this one
+    bool instantEscape = false;                               // the enemy ship leaves at once
     // Hyperspace <loadEvent> / <loadEventList>: the story goes on at another event.
     std::vector<LoadOption> loads;
     bool loadFirst = false;  // the first entry whose condition holds, else a random one of those

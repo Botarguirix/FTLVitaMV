@@ -163,6 +163,14 @@ int EventDb::parseEvent(const core::XmlNode* n) {
             s.amount = c->attrInt("amount");
             e.status.push_back(s);
         } else if (is(c, "variable") || is(c, "metaVariable")) e.vars.push_back(parseVar(c));
+        else if (is(c, "transformRace")) {
+            if (c->attr("class") && c->text && *c->text) e.transforms.push_back({str(c->attr("class")), str(c->text)});
+        } else if (is(c, "eventAlias")) {
+            if (c->attr("name") && c->text && *c->text)
+                e.aliases.push_back({str(c->attr("name")), str(c->text), c->attrBool("jumpClear")});
+        } else if (is(c, "queueEvent")) {
+            if (c->text && *c->text) e.queued.push_back(str(c->text));
+        } else if (is(c, "instantEscape")) e.instantEscape = true;
         else if (is(c, "loadEvent")) {
             if (c->text && *c->text) {
                 LoadOption o;

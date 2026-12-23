@@ -159,6 +159,8 @@ void Run::snapshot(Pending p) {
     for (const std::string& s : cargo) w.key("cargo").s(s);
     for (const auto& kv : vars_)
         if (kv.second) w.key("var").s(kv.first).i(kv.second);
+    for (const auto& kv : aliases_) w.key("alias").s(kv.first).s(kv.second.first).i(kv.second.second);
+    for (const std::string& q : queue_) w.key("queued").s(q);
     for (int q : pendingQuests_) w.key("pending_quest").i(q);
     tree_.save(w);
     if (devSkipped) w.key("dev_skipped");
@@ -218,6 +220,8 @@ bool Run::restore(const std::string& blob, const data::Blueprints& bps, const da
     usedUnique_.clear();
     cargo.clear();
     vars_.clear();
+    aliases_.clear();
+    queue_.clear();
     pendingQuests_.clear();
     pendingAugs_.clear();  // not saved: the checkpoint is from before the loot
     discarding_ = false;
@@ -267,6 +271,10 @@ bool Run::restore(const std::string& blob, const data::Blueprints& bps, const da
             usedSectors_.push_back(r.s(0));
         } else if (r.is("used_unique")) {
             usedUnique_.push_back(r.s(0));
+        } else if (r.is("alias")) {
+            aliases_[r.s(0)] = {r.s(1), r.i(2) != 0};
+        } else if (r.is("queued")) {
+            queue_.push_back(r.s(0));
         } else if (r.is("var")) {
             vars_[r.s(0)] = int(r.i(1));
         } else if (r.is("cargo")) {
@@ -975,6 +983,8 @@ void Run::bossBeaten(const Ship& enemy) {
 void Run::arrive() {
     player_->onJump();  // clone bay jump heal
     ++jumps;
+    for (auto a = aliases_.begin(); a != aliases_.end();) a = a->second.second ? aliases_.erase(a) : std::next(a);
+    queue_.clear();
     ++dialogId;
     toast.clear();
     evSummary_.clear();
@@ -1151,6 +1161,8 @@ void Run::applyVar(const data::VarOp& v) {
 
 void Run::resetVars() {
     vars_.clear();
+    aliases_.clear();
+    queue_.clear();
     for (const data::VarOp& v : ev_->variableDefaults()) applyVar(v);
 }
 
@@ -1438,6 +1450,16 @@ void Run::reward(const std::string& level0, const std::string& type, std::string
 int Run::followLoads(int idx) {
     for (int depth = 0; depth < 12 && idx >= 0; ++depth) {
         const data::EventDef& e = ev_->event(idx);
+        if (!e.name.empty()) {  // an <eventAlias> in force replaces the event
+            const auto a = aliases_.find(e.name.str());
+            if (a != aliases_.end()) {
+                const int to = ev_->resolve(ev_->find(a->second.first.c_str()), rng_);
+                if (to >= 0 && to != idx) {
+                    idx = to;
+                    continue;
+                }
+            }
+        }
         if (e.loads.empty()) break;
         std::vector<const data::LoadOption*> ok;
         for (const data::LoadOption& o : e.loads) {
@@ -1476,6 +1498,8 @@ void Run::enterEvent(int idx) {
     const data::EventDef& e = ev_->event(idx);
     evText_ = ev_->text(e.text, *text_, rng_);
     for (const data::VarOp& v : e.vars) applyVar(v);
+    for (const data::EventAlias& a : e.aliases) aliases_[a.from.str()] = {a.to.str(), a.jumpClear};
+    for (const core::Str& q : e.queued) queue_.push_back(q.str());
     if (!e.unlockShip.empty()) questUnlocks.push_back(atoi(e.unlockShip.c_str()));
     std::string summary;
     char buf[96];
@@ -1569,6 +1593,20 @@ void Run::enterEvent(int idx) {
             }
         }
     }
+    for (const auto& t : e.transforms) {  // one crew member of the class per tag (our reading)
+        for (int i = 0; i < player_->crewCount(); ++i) {
+            Crew& c = player_->crewMut(i);
+            if (!c.alive || player_->hostile(c) || c.race != t.first.c_str()) continue;
+            const float part = c.traits.maxHp > 0 ? c.hp / c.traits.maxHp : 1.0f;
+            c.race = t.second.str();
+            c.traits = raceTraits(c.race);
+            c.hp = c.traits.maxHp * part;
+            c.female = c.female && c.race == "human";
+            shipChanged = true;
+            break;
+        }
+    }
+    if (e.instantEscape && !bossFight_ && (encounter_ || e.hasShip)) instantEscape_ = true;
     if (e.removeCrew) {
         // With <clone>true</clone> a clone bay brings them back: the event's clone text is added.
         if (e.removeCrewClone && player_->system(data::SYS_CLONEBAY)) {
@@ -1675,6 +1713,11 @@ void Run::enterEvent(int idx) {
     if (e.hasShip) {
         if (!e.shipLoad.empty()) setupEncounter(e.shipLoad, e.shipHostile);
         else hostile_ = e.shipHostile;
+    }
+    if (instantEscape_) {
+        instantEscape_ = escaping_ = hostile_ = false;
+        encounter_ = nullptr;
+        toast = "The enemy ship jumped away.";
     }
     if (!summary.empty()) evSummary_ = summary.substr(2);
     // Choices with a max_group come after the others (as in the original); of each group only
@@ -1911,6 +1954,16 @@ void Run::removeAugment(int i) {
 void Run::endDialog() {
     choices_.clear();
     if (offerDiscard()) return;
+    while (!won_ && !queue_.empty()) {  // <queueEvent>: it follows the dialog that just closed
+        const std::string name = queue_.front();
+        queue_.erase(queue_.begin());
+        const int idx = ev_->resolve(ev_->find(name.c_str()), rng_);
+        if (idx < 0) continue;
+        const data::EventDef& q = ev_->event(idx);
+        enterEvent(idx);
+        if (!q.text.empty() || !q.choices.empty() || !q.loads.empty()) return;
+        choices_.clear();  // only effects: nothing to show
+    }
     if (won_ && !fighting()) {  // after the flagship's last dialog: the victory screen
         phase_ = Phase::GameOver;
         ++dialogId;
