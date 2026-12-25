@@ -41,6 +41,11 @@ struct RaceTraits {
     bool ionizer = false;   // ion intruder drone: ionizes systems, never fights crew
     float hurtMul = 1;      // melee damage taken (mod races)
     float fireHurtMul = 1;  // fire damage taken (mod races)
+    float healMul = 1;      // medbay / nanobot healing received (mod races)
+    float stunMul = 1;      // length of weapon stun (mod races)
+    float sabotageMul = 1;  // speed of damaging a system as an intruder (mod races)
+    bool mindImmune = false;  // can't be mind controlled (mod races; slugs are immune by name)
+    bool noMan = false;       // never works a console (mod races)
 };
 RaceTraits raceTraits(const std::string& race);
 

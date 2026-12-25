@@ -1382,7 +1382,7 @@ Battle::MindResult Battle::mindControl(int s, int onShip, int roomId) {
         const Crew& c = tgt->crew(i);
         if (!c.alive || c.room != roomId || c.traits.drone) continue;
         const bool freeOwn = s == 0 && c.mind && c.mindOwner == s && c.owner != s;  // enemies can't free (wiki)
-        const bool enemy = c.trueOwner() != s && !(c.mind && c.owner == s) && c.race != "slug";
+        const bool enemy = c.trueOwner() != s && !(c.mind && c.owner == s) && c.race != "slug" && !c.traits.mindImmune;
         if (freeOwn || enemy) pick[n++] = i;
     }
     if (n == 0) return MindResult::NoTarget;
@@ -1441,7 +1441,7 @@ bool Battle::aiMindTarget(int s, int& onShip, int& room) {
         int k = 0;
         for (int i = 0; i < other->crewCount(); ++i) {
             const Crew& c = other->crew(i);
-            k += c.alive && c.room == L.rooms[r].id && !c.traits.drone && !c.mind && c.trueOwner() != s && c.race != "slug";
+            k += c.alive && c.room == L.rooms[r].id && !c.traits.drone && !c.mind && c.trueOwner() != s && c.race != "slug" && !c.traits.mindImmune;
         }
         if (k > bestN) {
             bestN = k;

@@ -638,7 +638,7 @@ void Ship::updateManning(Crew& c) {
     c.manning = false;
     if (hostile(c) || c.traits.drone) return;
     const SystemState* s = systemInRoom(c.room);
-    if (!s || s->stationSlot < 0) return;
+    if (!s || s->stationSlot < 0 || c.traits.noMan) return;
     const data::Room* r = layout_.room(c.room);
     int tx = r->x + s->stationSlot % r->w, ty = r->y + s->stationSlot / r->w;
     if (c.tileX == tx && c.tileY == ty) {
@@ -653,7 +653,7 @@ void Ship::autoMan(int ci) {
     // Observed in the original; trigger details UNVERIFIED (docs/mechanics/crew.md "Auto-manning").
     Crew& c = crew_[size_t(ci)];
     if (!c.alive || hostile(c) || c.traits.drone || c.moving || c.working || c.fighting || c.punching ||
-        c.manning || c.stun > 0 || c.holdTile)
+        c.manning || c.stun > 0 || c.holdTile || c.traits.noMan)
         return;
     const data::Room* r = layout_.room(c.room);
     if (!r || roomAt(c.tileX, c.tileY) != c.room) return;
@@ -1157,7 +1157,8 @@ void Ship::ionize(int roomId, int bars) {
 void Ship::stunRoom(int roomId, float seconds) {
     for (Crew& c : crew_)
         if (c.alive && c.room == roomId && !c.traits.drone) {
-            c.stun = fmaxf(c.stun, seconds);
+            if (c.traits.stunMul <= 0) continue;
+            c.stun = fmaxf(c.stun, seconds * c.traits.stunMul);
             c.fighting = c.punching = c.working = false;
         }
 }
@@ -1360,10 +1361,10 @@ void Ship::tickIntruders(float dt) {
             if (here) continue;
         }
         // Sabotage the system in this room while no defenders are present.
-        if (here && !c.traits.ionizer) {
+        if (here && !c.traits.ionizer && c.traits.sabotageMul > 0) {
             c.punching = true;  // punch anim while sabotaging (UNVERIFIED which anim the original uses)
             here->sabotaged = true;
-            here->damageAcc += kSabotage * dt;
+            here->damageAcc += kSabotage * c.traits.sabotageMul * dt;
             while (here->damageAcc >= 1.0f && here->damage < here->capacity) {
                 here->damageAcc -= 1.0f;
                 damageSystemInRoom(c.room, 1);
@@ -2026,9 +2027,9 @@ void Ship::tickCrewHazards(float dt) {
             static const float kMedRate[4] = {0, 6.4f, 9.6f, 19.2f};
             float heal = kMedRate[med->power > 3 ? 3 : med->power] * dt;
             if (med->hacked > 0) c.hp -= kMedbayHacked * dt;
-            else if (!hostile(c)) c.hp += heal;
+            else if (!hostile(c)) c.hp += heal * c.traits.healMul;
         } else if (nano > 0 && !hostile(c) && !c.traits.drone) {
-            c.hp += kMedbayHealPerBar * nano * dt;  // wiki: 1.6 hp/s = level-1 medbay x value
+            c.hp += kMedbayHealPerBar * nano * c.traits.healMul * dt;  // wiki: 1.6 hp/s = level-1 medbay x value
         }
         if (c.hp > c.traits.maxHp) c.hp = c.traits.maxHp;
         if (c.hp <= 0) {

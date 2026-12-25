@@ -5344,6 +5344,12 @@ int main(int, char**) {
                     num("suffocationModifier", t.suffocateMul);
                     num("damageTakenMultiplier", t.hurtMul);
                     num("fireDamageMultiplier", t.fireHurtMul);
+                    num("healSpeed", t.healMul);
+                    num("stunMultiplier", t.stunMul);
+                    num("sabotageSpeedMultiplier", t.sabotageMul);
+                    if (!flag("canSabotage", true)) t.sabotageMul = 0;
+                    t.mindImmune = flag("resistsMindControl", t.mindImmune);
+                    t.noMan = !flag("canMan", !t.noMan);
                     t.fireImmune = !flag("canBurn", !t.fireImmune);
                     t.needsO2 = flag("canSuffocate", t.needsO2);
                     t.drainsO2 = flag("isAnaerobic", t.drainsO2);
